@@ -1,0 +1,92 @@
+/**
+ * Hindi strings. Everyday Hindi as spoken in Jaipur, keeping common money words
+ * people already use in English (PAN, OTP, लोन, लिमिट) so nothing feels foreign.
+ */
+import type { Key } from "./en";
+
+export const hi: Record<Key, string> = {
+  "nav.portfolio": "पोर्टफोलियो",
+  "nav.loan": "लोन",
+  "nav.more": "और",
+  "footer.prototype": "प्रोटोटाइप · डेमो लेंडर · निवेश सलाह नहीं",
+  "lang.switch": "English",
+  "lang.switchLabel": "Switch to English",
+  "common.back": "वापस",
+  "common.next": "आगे",
+  "common.skip": "छोड़ें",
+  "common.close": "बंद करें",
+  "common.continue": "जारी रखें",
+
+  "help.cta": "मदद चाहिए? कॉल मँगवाएँ",
+  "help.toast": "कॉल की रिक्वेस्ट मिल गई। 10 मिनट में फ़ोन आएगा।",
+  "help.toastSub": "डेमो: कोई असली कॉल नहीं होगी।",
+
+  "home.greeting": "नमस्ते, डेमो निवेशक",
+  "home.value": "पोर्टफोलियो की कीमत",
+  "home.holdings": "आपके निवेश",
+  "home.units": "{units} यूनिट",
+  "home.unit": "{units} यूनिट",
+  "home.notEligibleNote": "लोन के लिए योग्य नहीं",
+  "home.empty.title": "अभी कोई निवेश नहीं",
+  "home.empty.body": "आप जो फ़ंड और शेयर खरीदेंगे, वे यहाँ दिखेंगे, साथ में उन पर कितना लोन मिल सकता है।",
+  "home.offer.eyebrow": "अचानक पैसों की ज़रूरत?",
+  "home.offer.title": "बिना बेचे {limit} तक का लोन लें",
+  "home.offer.body": "आपका निवेश बना रहता है। ब्याज सिर्फ़ उतने पर, जितना आप इस्तेमाल करें।",
+  "home.offer.cta": "देखें कैसे काम करता है",
+  "home.offer.ctaReturning": "मेरी लिमिट देखें",
+  "home.notEligible": "योग्य नहीं",
+
+  "ob.intro.eyebrow": "निवेश पर लोन",
+  "ob.intro.title": "कोई दस्तावेज़ अपलोड नहीं करना",
+  "ob.intro.body": "बस आपका PAN, एक OTP और आपका बैंक खाता। कुछ ही टैप में।",
+  "ob.intro.point1": "आपके फ़ंड और शेयर निवेशित रहते हैं",
+  "ob.intro.point2": "ब्याज सिर्फ़ इस्तेमाल की गई रकम पर",
+  "ob.intro.point3": "बाज़ार गिरे तो हम पहले से चेतावनी देंगे",
+  "ob.intro.cta": "मुझे दिखाएँ",
+  "ob.intro.skip": "मुझे पहले से पता है",
+
+  "ob.steps.title": "कुछ टैप में लोन कैसे लें",
+  "ob.step": "स्टेप {n} / 4",
+  "ob.step1.title": "अपनी लिमिट देखें",
+  "ob.step1.body": "हर फ़ंड या शेयर पर कितना लोन मिल सकता है, हम दिखाते हैं। अभी कुछ गिरवी नहीं होता।",
+  "ob.step2.title": "चुनें क्या गिरवी रखना है",
+  "ob.step2.body": "जो निवेश गिरवी रखने हैं, चुनें। मुश्किल दिनों के लिए कुछ अलग बचाकर रखें।",
+  "ob.step3.title": "OTP से पक्का करें",
+  "ob.step3.body": "फ़ोन पर आए एक OTP से गिरवी पक्की होती है। निवेश आपके नाम पर ही रहता है।",
+  "ob.step4.title": "पैसा आपके बैंक में",
+  "ob.step4.body": "जितनी ज़रूरत हो, उतना ही लें। कभी भी लौटाएँ, कोई जुर्माना नहीं।",
+  "ob.video.label": "देखें: यह कैसे काम करता है",
+  "ob.video.duration": "1 मिनट",
+  "ob.video.soon": "वीडियो जल्द आएगा। ऊपर के स्टेप में सब कुछ है।",
+
+  "ob.check.eyebrow": "एक छोटा सवाल",
+  "ob.check.title": "अगर आपका निवेश 20% गिर जाए, तो आपके लोन का क्या हो सकता है?",
+  "ob.check.fixed": "कुछ नहीं, लोन तय है",
+  "ob.check.dont_know": "मुझे नहीं पता",
+  "ob.check.add_or_sell": "मुझे पैसे जोड़ने पड़ सकते हैं, या कुछ यूनिट बिक सकती हैं",
+  "ob.check.lender_takes_all": "लेंडर मेरा सारा निवेश ले लेगा",
+  "ob.check.right": "बिल्कुल सही",
+  "ob.check.notQuite": "पूरी तरह नहीं। असल में ऐसा होता है",
+  "ob.check.explain1": "बाज़ार गिरता है तो आपकी लिमिट भी घटती है।",
+  "ob.check.explain2": "अगर लोन लिमिट से बड़ा हो जाए, तो आपको 7 दिन मिलते हैं: और गिरवी रखें या कुछ रकम लौटाएँ।",
+  "ob.check.explain3": "ऐसा न करें तो लेंडर सिर्फ़ उतनी यूनिट बेचता है जितनी कमी पूरी करने के लिए ज़रूरी हैं, आपके चुने क्रम में।",
+  "ob.check.reassure": "ऐसा होने से काफ़ी पहले हम चेतावनी देंगे और उपाय बताएँगे।",
+  "ob.check.cta": "मेरी लिमिट देखें",
+  "ob.check.skip": "सवाल छोड़ें",
+
+  "soon.title": "अगले स्टेप में आएगा",
+  "soon.body": "प्रोटोटाइप का यह हिस्सा बन रहा है।",
+
+  "loan.empty.title": "अभी कोई लोन नहीं",
+  "loan.empty.body": "लिमिट पाने के लिए कुछ निवेश गिरवी रखें। पैसा निकालने तक कुछ नहीं देना।",
+  "loan.empty.cta": "मेरी लिमिट देखें",
+
+  "more.title": "और",
+  "more.language": "भाषा",
+  "more.howItWorks": "यह कैसे काम करता है",
+  "more.demo": "डेमो कंट्रोल",
+  "more.reset": "डेमो रीसेट करें",
+  "more.resetDone": "डेमो रीसेट हो गया। पोर्टफोलियो से फिर शुरू करें।",
+  "more.about":
+    "यह एक प्रोटोटाइप है, लेंडर डेमो है। कोई असली पैसा, KYC, OTP या बैंक ट्रांसफ़र नहीं, और यहाँ कुछ भी निवेश सलाह नहीं है।",
+};

@@ -1,0 +1,27 @@
+/** Analytics event names (CLAUDE.md F9). Logged locally only. */
+export type EventName =
+  | "offer_seen"
+  | "borrow_tapped"
+  | "tutorial_started"
+  | "tutorial_completed"
+  | "tutorial_skipped"
+  | "check_answered"
+  | "pledge_started"
+  | "otp_confirmed"
+  | "withdraw_started"
+  | "withdraw_completed"
+  | "alert_shown"
+  | "fix_action"
+  | "margin_call"
+  | "forced_sale"
+  | "sell_order_set"
+  | "sell_order_changed"
+  | "help_requested";
+
+export interface AnalyticsEvent {
+  name: EventName;
+  /** One demo run. "Reset demo" starts a new session but keeps past events for the funnel. */
+  session: string;
+  ts: number;
+  props?: Record<string, string | number | boolean>;
+}

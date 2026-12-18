@@ -1,26 +1,165 @@
 @import "tailwindcss";
 
+/* Design tokens: see design-system/MASTER.md. Light mode only. */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --bg: #f8fafc;
+  --card: #ffffff;
+  --ink: #0f172a;
+  --ink-muted: #475569;
+  --border: #e2e8f0;
+  --surface-muted: #eef2f6;
+  --primary: #1e3a8a;
+  --primary-press: #172f70;
+  --primary-tint: #eef2fb;
+  --safe: #15803d;
+  --safe-tint: #f0fdf4;
+  --watch: #b45309;
+  --watch-tint: #fffbeb;
+  --risk: #b91c1c;
+  --risk-tint: #fef2f2;
+  --info: #1d4ed8;
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-bg: var(--bg);
+  --color-card: var(--card);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-border: var(--border);
+  --color-surface-muted: var(--surface-muted);
+  --color-primary: var(--primary);
+  --color-primary-press: var(--primary-press);
+  --color-primary-tint: var(--primary-tint);
+  --color-safe: var(--safe);
+  --color-safe-tint: var(--safe-tint);
+  --color-watch: var(--watch);
+  --color-watch-tint: var(--watch-tint);
+  --color-risk: var(--risk);
+  --color-risk-tint: var(--risk-tint);
+  --color-info: var(--info);
+  --font-sans: var(--font-plex), var(--font-plex-deva), system-ui, sans-serif;
+  --ease-out: var(--ease-out);
+  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.06);
+  --shadow-float: 0 8px 24px rgb(15 23 42 / 0.12);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+/* Mobile baseline (mobile-native skill). */
+html {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  overscroll-behavior: none;
+  background: var(--surface-muted);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Hindi needs a little more line height for matras. */
+html[lang="hi"] body {
+  line-height: 1.6;
+}
+
+input,
+textarea,
+select {
+  font-size: 16px; /* stops iOS zooming into inputs */
+}
+
+button,
+a,
+[role="button"],
+label {
+  touch-action: manipulation; /* no 300ms tap delay */
+}
+
+button,
+[role="button"],
+[role="tab"] {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Press feedback for anything tappable: fast, ease-out, on press not release. */
+.pressable {
+  transition: transform 140ms var(--ease-out), background-color 140ms ease, border-color 140ms ease, color 140ms ease, opacity 140ms ease;
+}
+.pressable:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* Screen entry: a small rise, CSS-only so it stays smooth while the page loads. */
+.enter {
+  animation: enter 240ms var(--ease-out) both;
+}
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* Coach mark: a soft pulsing ring (shadow on a pseudo-element, opacity only) and a bubble that rises in once. */
+.coach-ring {
+  position: relative;
+}
+.coach-ring::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 16px;
+  box-shadow: 0 0 0 3px rgb(30 58 138 / 0.35);
+  animation: coach-pulse 1.6s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes coach-pulse {
+  50% {
+    opacity: 0.25;
+  }
+}
+.coach-bubble {
+  animation: enter 240ms var(--ease-out) 300ms both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .coach-ring::after {
+    animation: none;
+  }
+  .pressable:active:not(:disabled) {
+    transform: none;
+  }
+  .enter {
+    animation: fade 150ms ease both;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 1ms !important;
+  }
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
 }
