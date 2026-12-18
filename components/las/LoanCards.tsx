@@ -22,6 +22,7 @@ import {
   accrue,
   balanceHistory,
   callLimit,
+  daysBetween,
   cushion,
   cushionBand,
   eligibleLimit,
@@ -88,7 +89,13 @@ export function HealthGauge({ drawn, callLim }: { drawn: number; callLim: number
       </div>
       <p className="mt-1 text-[14px] text-ink-muted">{t("wd.cushion")}</p>
       <p className="mt-2 text-balance text-center text-[15px]">
-        {drawn <= 0 ? t("wd.msg.empty") : c < 0 ? t("wd.msg.over") : t(`wd.msg.${band}` as Key, { pct })}
+        {drawn <= 0
+          ? t("wd.msg.empty")
+          : c < 0
+            ? t("wd.msg.over")
+            : c < 0.005
+              ? t("wd.msg.edge")
+              : t(`wd.msg.${band}` as Key, { pct })}
       </p>
     </div>
   );
@@ -99,6 +106,7 @@ export function AlertCard({
   tier,
   drawn,
   callLim,
+  daysLeft,
   repay,
   children,
 }: {
@@ -106,6 +114,8 @@ export function AlertCard({
   drawn: number;
   /** Margin-call limit: the alert copy names it ("a margin call starts above ₹X"). */
   callLim: number;
+  /** Days left in the cure window, shown on a margin call. */
+  daysLeft?: number;
   repay: number;
   children: React.ReactNode;
 }) {
@@ -132,7 +142,14 @@ export function AlertCard({
     <section role="alert" className={`enter rounded-2xl border p-4 ${tone}`}>
       <h2 className={`flex items-start gap-2 text-[17px] font-semibold ${ink}`}>
         <Icon aria-hidden size={20} className="mt-0.5 shrink-0" />
-        {t(`alert.${key}.title` as Key, vars)}
+        <span>
+          {t(`alert.${key}.title` as Key, vars)}
+          {isCall && daysLeft !== undefined && (
+            <span className="tabular ml-1.5 whitespace-nowrap rounded-full bg-risk px-2 py-0.5 align-middle text-[13px] font-semibold text-white">
+              {daysLeft === 0 ? t("alert.call.leftZero") : daysLeft === 1 ? t("alert.call.leftOne") : t("alert.call.left", { n: daysLeft })}
+            </span>
+          )}
+        </span>
       </h2>
       <p className="mt-1.5 text-[15px] leading-snug text-ink">{t(`alert.${key}.body` as Key, vars)}</p>
       <div className="mt-3 flex flex-wrap gap-2">{children}</div>
@@ -360,6 +377,8 @@ const TXN_ICON: Record<Txn["type"], typeof Lock> = {
 export function History() {
   const t = useT();
   const fmt = useFormatDate();
+  const name = useHoldingName();
+  const holdings = useApp((s) => s.holdings);
   const ledger = useApp((s) => s.loan.ledger);
   if (ledger.length === 0) return null;
   const rows = [...ledger].reverse();
@@ -369,7 +388,7 @@ export function History() {
       <ul className="divide-y divide-border px-4 pb-1">
         {rows.map((e) => {
           const Icon = TXN_ICON[e.type];
-          const sign = e.type === "withdraw" ? "+" : e.type === "repay" ? "−" : "";
+          const sign = e.type === "withdraw" ? "+" : e.type === "repay" || e.type === "forced_sale" ? "−" : "";
           return (
             <li key={e.id} className="flex items-center gap-3 py-3">
               <span className="grid size-9 shrink-0 place-items-center rounded-full bg-surface-muted text-ink-muted">
@@ -377,6 +396,17 @@ export function History() {
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block text-[15px]">{t(`hist.${e.type}` as Key)}</span>
+                {e.type === "forced_sale" && e.holdingId && (
+                  <span className="block text-[13px] text-ink-muted">
+                    {t("hist.soldNote", {
+                      name: (() => {
+                        const h = holdings.find((x) => x.id === e.holdingId);
+                        return h ? name(h) : e.holdingId;
+                      })(),
+                      units: (e.units ?? 0).toLocaleString("en-IN", { maximumFractionDigits: 3 }),
+                    })}
+                  </span>
+                )}
                 <span className="block text-[13px] text-ink-muted">{fmt(e.date)}</span>
               </span>
               <span className="tabular shrink-0 text-[15px] font-medium">
@@ -423,6 +453,9 @@ export function DemoControls() {
             {t("demo.reset")}
           </button>
         )}
+        <button type="button" className={btn} onClick={() => advanceClock(1)}>
+          {t("demo.skip1")}
+        </button>
         <button type="button" className={btn} onClick={() => advanceClock(30)}>
           {t("demo.skip")}
         </button>
@@ -438,4 +471,22 @@ export function useLoanNumbers() {
   const limit = eligibleLimit(holdings, loan.pledgedIds);
   const callLim = callLimit(holdings, loan.pledgedIds);
   return { limit, callLim, drawn: loan.drawn, available: Math.max(0, limit - loan.drawn) };
+}
+
+/** After a forced sale: say plainly what the lender sold and when (shown for 30 days). */
+export function SoldNotice() {
+  const t = useT();
+  const fmt = useFormatDate();
+  const ledger = useApp((s) => s.loan.ledger);
+  const clock = useApp((s) => s.clock);
+  const sales = ledger.filter((e) => e.type === "forced_sale");
+  if (sales.length === 0) return null;
+  const last = sales.reduce((a, b) => (b.date > a ? b.date : a), sales[0].date);
+  if (daysBetween(last, clock) > 30) return null;
+  const total = sales.filter((e) => e.date === last).reduce((a, e) => a + e.amount, 0);
+  return (
+    <section role="status" className="rounded-2xl border border-border bg-surface-muted p-4 text-[15px] leading-snug">
+      {t("dash.sold", { total: formatINR(total), date: fmt(last) })}
+    </section>
+  );
 }

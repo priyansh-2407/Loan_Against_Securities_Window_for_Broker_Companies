@@ -45,6 +45,8 @@ export function RepaySheet({
   const callLim = callLimit(holdings, loan.pledgedIds);
   const drawn = loan.drawn;
   const toSafe = Math.min(drawn, repayToSafe(drawn, callLim));
+  // In a margin call, the smallest repayment that ends it.
+  const endCall = drawn > callLim ? Math.min(drawn, Math.ceil(drawn - callLim)) : 0;
   const [amount, setAmount] = useState(0);
   const over = amount > drawn;
   const valid = amount > 0 && !over;
@@ -88,6 +90,11 @@ export function RepaySheet({
           </p>
         )}
         <div className="flex flex-wrap gap-2">
+          {endCall > 0 && endCall < toSafe && (
+            <Chip active={amount === endCall} onClick={() => setAmount(endCall)}>
+              {t("repay.endCall", { amount: formatINRShort(endCall) })}
+            </Chip>
+          )}
           {toSafe > 0 && toSafe < drawn && (
             <Chip active={amount === toSafe} onClick={() => setAmount(toSafe)}>
               {t("repay.toSafe", { amount: formatINRShort(toSafe) })}

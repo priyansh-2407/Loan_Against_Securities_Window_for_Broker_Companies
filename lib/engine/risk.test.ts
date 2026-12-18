@@ -112,4 +112,5 @@ describe("7-day cure window", () => {
   it("call on 1 Mar → lender may sell from 8 Mar", () => expect(cureDeadline("2027-03-01")).toBe("2027-03-08"));
   it("on 4 Mar → 4 days left", () => expect(cureDaysLeft("2027-03-01", "2027-03-04")).toBe(4));
   it("after the deadline → 0", () => expect(cureDaysLeft("2027-03-01", "2027-03-10")).toBe(0));
+  it("never more than 7, even if today is before the start", () => expect(cureDaysLeft("2027-03-05", "2027-03-01")).toBe(7));
 });

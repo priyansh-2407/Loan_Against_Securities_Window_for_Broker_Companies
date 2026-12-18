@@ -69,7 +69,13 @@ export function CushionBar({ used, limit, compact = false }: { used: number; lim
       </div>
       {!compact && (
         <p aria-live="polite" className="mt-2 text-[15px] leading-snug">
-          {used <= 0 ? t("wd.msg.empty") : over ? t("wd.msg.over") : t(`wd.msg.${band}` as Key, { pct })}
+          {used <= 0
+            ? t("wd.msg.empty")
+            : over
+              ? t("wd.msg.over")
+              : c < 0.005
+                ? t("wd.msg.edge")
+                : t(`wd.msg.${band}` as Key, { pct })}
         </p>
       )}
     </section>

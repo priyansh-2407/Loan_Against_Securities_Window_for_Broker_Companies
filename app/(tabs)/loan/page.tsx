@@ -13,6 +13,7 @@ import {
   DemoControls,
   HealthGauge,
   History,
+  SoldNotice,
   InterestCard,
   SellOrderCard,
   WhatIf,
@@ -20,7 +21,7 @@ import {
 } from "@/components/las/LoanCards";
 import { RepaySheet, SaleSheet } from "@/components/las/LoanSheets";
 import { Hydrated } from "@/components/las/Providers";
-import { alertTier, cushion, formatINRShort, pledgeMorePotential, repayToSafe } from "@/lib/engine";
+import { alertTier, cureDaysLeft, cushion, formatINRShort, pledgeMorePotential, repayToSafe } from "@/lib/engine";
 import { useT } from "@/lib/i18n";
 import { useApp } from "@/lib/state/store";
 
@@ -31,6 +32,11 @@ function Dashboard() {
   const holdings = useApp((s) => s.holdings);
   const pledgedIds = useApp((s) => s.loan.pledgedIds);
   const { limit, callLim, drawn, available } = useLoanNumbers();
+  const marginCallStart = useApp((s) => s.loan.marginCallStart);
+  const clock = useApp((s) => s.clock);
+  const syncMarginCall = useApp((s) => s.syncMarginCall);
+  // Older saved states may already be in a call without a start date.
+  useEffect(() => syncMarginCall(), [syncMarginCall]);
   // Alerts, cushion and fixes use the margin-call limit; "available" uses the lending limit.
   const tier = drawn > 0 ? alertTier(cushion(drawn, callLim)) : "none";
   // In a margin call the fix is the shortfall (what cures it); otherwise, back to a 25% cushion.
@@ -69,9 +75,24 @@ function Dashboard() {
     <div className="enter flex flex-col gap-4 px-5 pb-6 pt-6">
       <h1 className="text-[24px] font-semibold">{t("dash.title")}</h1>
 
-      <AlertCard tier={tier} drawn={drawn} callLim={callLim} repay={repayAmount}>
+      <AlertCard
+        tier={tier}
+        drawn={drawn}
+        callLim={callLim}
+        repay={repayAmount}
+        daysLeft={marginCallStart ? cureDaysLeft(marginCallStart, clock) : undefined}
+      >
+        {tier === "margin_call" && (
+          <ButtonLink href="/margin-call" size="md" className="w-full">
+            {t("alert.call.cta")}
+          </ButtonLink>
+        )}
         {repayAmount > 0 && (
-          <button type="button" onClick={() => openRepay("alert")} className={`${fixBtn} bg-primary text-white`}>
+          <button
+            type="button"
+            onClick={() => openRepay("alert")}
+            className={`${fixBtn} ${tier === "margin_call" ? "border border-primary bg-card text-primary" : "bg-primary text-white"}`}
+          >
             {t("fix.repay", { amount: formatINRShort(repayAmount) })}
           </button>
         )}
@@ -84,6 +105,8 @@ function Dashboard() {
           {t("fix.sale")}
         </button>
       </AlertCard>
+
+      <SoldNotice />
 
       <section className="rounded-2xl border border-border bg-card p-4">
         <HealthGauge drawn={drawn} callLim={callLim} />

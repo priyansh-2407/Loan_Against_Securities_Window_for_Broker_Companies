@@ -126,5 +126,6 @@ export function cureDeadline(startIso: string, cfg: Config = CONFIG): string {
 
 /** Days left to fix a margin call (0 once the deadline is reached). */
 export function cureDaysLeft(startIso: string, todayIso: string, cfg: Config = CONFIG): number {
-  return Math.max(0, daysBetween(todayIso, cureDeadline(startIso, cfg)));
+  // Clamped to 0…cureDays so a bad clock can never show "8 days left".
+  return Math.min(cfg.cureDays, Math.max(0, daysBetween(todayIso, cureDeadline(startIso, cfg))));
 }

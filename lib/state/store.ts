@@ -7,7 +7,16 @@ import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import type { AnalyticsEvent, EventName } from "@/lib/analytics/events";
 import { DEMO_PORTFOLIO, type DemoHolding } from "@/lib/data/portfolio";
-import { addDays, debitDatesBetween, interestDue, type CreditBucket, type PayoutMode } from "@/lib/engine";
+import {
+  addDays,
+  callLimit,
+  cureDeadline,
+  debitDatesBetween,
+  interestDue,
+  planForcedSale,
+  type CreditBucket,
+  type PayoutMode,
+} from "@/lib/engine";
 
 export type Lang = "en" | "hi";
 export type CheckAnswer = "fixed" | "dont_know" | "add_or_sell" | "lender_takes_all";
@@ -18,6 +27,9 @@ export interface Txn {
   type: "withdraw" | "repay" | "interest" | "fee" | "payout" | "forced_sale" | "pledge";
   amount: number;
   note?: string;
+  /** For forced sales: which holding and how many units the lender sold. */
+  holdingId?: string;
+  units?: number;
 }
 
 export interface LoanState {
@@ -67,6 +79,11 @@ interface State {
   resetMarket: () => void;
   /** Demo: move the simulated clock forward, debiting interest on each 1st of the month passed. */
   advanceClock: (days: number) => void;
+  /**
+   * Start or clear the margin call after anything that moves the loan or the collateral.
+   * Starts the 7-day clock the first time the loan goes above the margin-call limit.
+   */
+  syncMarginCall: () => void;
   track: (name: EventName, props?: AnalyticsEvent["props"]) => void;
   /** Clears the demo but keeps past analytics events (new session). */
   resetDemo: () => void;
@@ -122,11 +139,13 @@ export const useApp = create<State>()(
         });
       },
       setCoachMarksDone: () => set({ coachMarksDone: true }),
-      setUnits: (id, units) =>
+      setUnits: (id, units) => {
         set((s) => ({
           holdings: s.holdings.map((h) => (h.id === id ? { ...h, units: Math.max(0, units) } : h)),
-        })),
-      pledge: (pledgedIds, sellOrder, limit) =>
+        }));
+        get().syncMarginCall();
+      },
+      pledge: (pledgedIds, sellOrder, limit) => {
         set((s) => ({
           coachMarksDone: true,
           loan: {
@@ -138,8 +157,10 @@ export const useApp = create<State>()(
               { id: `p${s.loan.ledger.length + 1}`, date: s.clock, type: "pledge", amount: limit },
             ],
           },
-        })),
-      withdraw: (amount, fee) =>
+        }));
+        get().syncMarginCall();
+      },
+      withdraw: (amount, fee) => {
         set((s) => {
           const n = s.loan.ledger.length;
           const ledger: Txn[] = [
@@ -156,8 +177,10 @@ export const useApp = create<State>()(
               lastDebitDate: s.loan.lastDebitDate ?? s.clock,
             },
           };
-        }),
-      repay: (amount) =>
+        });
+        get().syncMarginCall();
+      },
+      repay: (amount) => {
         set((s) => {
           const paid = Math.min(amount, s.loan.drawn);
           if (paid <= 0) return {};
@@ -166,35 +189,80 @@ export const useApp = create<State>()(
             { id: `r${s.loan.ledger.length + 1}`, date: s.clock, type: "repay", amount: paid },
           ];
           return { loan: { ...s.loan, drawn: Math.max(0, s.loan.drawn - paid), ledger } };
-        }),
+        });
+        get().syncMarginCall();
+      },
       setSellOrder: (order) => set((s) => ({ loan: { ...s.loan, sellOrder: order } })),
-      moveMarket: (pct) =>
+      moveMarket: (pct) => {
         set((s) => ({
           basePrices: s.basePrices ?? Object.fromEntries(s.holdings.map((h) => [h.id, h.price])),
           holdings: s.holdings.map((h) => ({ ...h, price: Math.max(0, h.price * (1 + pct)) })),
           marketMove: (1 + s.marketMove) * (1 + pct) - 1,
-        })),
-      resetMarket: () =>
+        }));
+        get().syncMarginCall();
+      },
+      resetMarket: () => {
         set((s) => ({
           holdings: s.basePrices ? s.holdings.map((h) => ({ ...h, price: s.basePrices![h.id] ?? h.price })) : s.holdings,
           basePrices: null,
           marketMove: 0,
-        })),
-      advanceClock: (days) =>
-        set((s) => {
-          const to = addDays(s.clock, days);
-          const { loan } = s;
-          let since = loan.lastDebitDate;
-          const ledger = [...loan.ledger];
-          if (since) {
-            for (const d of debitDatesBetween(s.clock, to)) {
-              const due = interestDue(ledger, since, d);
-              if (due > 0) ledger.push({ id: `i${ledger.length + 1}`, date: d, type: "interest", amount: due });
-              since = d;
+        }));
+        get().syncMarginCall();
+      },
+      syncMarginCall: () => {
+        const { holdings, loan, clock } = get();
+        const call = callLimit(holdings, loan.pledgedIds);
+        const inCall = loan.drawn - call > 0.005;
+        if (inCall && !loan.marginCallStart) {
+          set({ loan: { ...loan, marginCallStart: clock } });
+          get().track("margin_call", { shortfall: Math.ceil(loan.drawn - call), drawn: Math.round(loan.drawn) });
+        } else if (!inCall && loan.marginCallStart) {
+          set({ loan: { ...loan, marginCallStart: null } });
+        }
+      },
+      advanceClock: (days) => {
+        const s = get();
+        const to = addDays(s.clock, days);
+        let { holdings } = s;
+        let loan = { ...s.loan, ledger: [...s.loan.ledger] };
+        let sold: { total: number; uncovered: number; date: string } | null = null;
+
+        // 1. Cure window over and still in a margin call → the lender sells, in the user's order,
+        //    only what's needed (at today's prices; the demo market doesn't move while time skips).
+        if (loan.marginCallStart) {
+          const deadline = cureDeadline(loan.marginCallStart);
+          if (deadline <= to && loan.drawn - callLimit(holdings, loan.pledgedIds) > 0.005) {
+            const plan = planForcedSale(holdings, loan.sellOrder, loan.pledgedIds, loan.drawn);
+            for (const sale of plan.sales) {
+              loan.ledger.push({
+                id: `s${loan.ledger.length + 1}`,
+                date: deadline,
+                type: "forced_sale",
+                amount: sale.proceeds,
+                holdingId: sale.holdingId,
+                units: sale.units,
+              });
             }
+            holdings = plan.holdingsAfter as typeof holdings;
+            loan = { ...loan, drawn: plan.loanAfter, marginCallStart: null };
+            sold = { total: plan.totalProceeds, uncovered: plan.uncovered, date: deadline };
           }
-          return { clock: to, loan: { ...loan, ledger, lastDebitDate: since } };
-        }),
+        }
+
+        // 2. Monthly interest debits for each 1st of the month passed (after any sale, by date).
+        const ledger = loan.ledger;
+        let since = loan.lastDebitDate;
+        if (since) {
+          for (const d of debitDatesBetween(s.clock, to)) {
+            const due = interestDue(ledger, since, d);
+            if (due > 0) ledger.push({ id: `i${ledger.length + 1}`, date: d, type: "interest", amount: due });
+            since = d;
+          }
+        }
+        set({ clock: to, holdings, loan: { ...loan, ledger, lastDebitDate: since } });
+        if (sold) get().track("forced_sale", { total: Math.round(sold.total), uncovered: Math.round(sold.uncovered) });
+        get().syncMarginCall();
+      },
       track: (name, props) =>
         set((s) => ({ events: [...s.events, { name, props, session: s.session, ts: Date.now() }].slice(-2000) })),
       resetDemo: () => set({ ...freshDemo() }),

@@ -10,3 +10,4 @@ export * from "./interest";
 export * from "./redeemVsBorrow";
 export * from "./replay";
 export * from "./loan";
+export * from "./marginCall";
