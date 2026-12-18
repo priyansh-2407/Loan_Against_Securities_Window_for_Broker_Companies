@@ -1,0 +1,81 @@
+/**
+ * Loan account helpers: balance history, monthly interest debits, and the
+ * one-tap fixes the dashboard offers (repay to a safe cushion, what pledging more adds).
+ *
+ * Interest is debited on the 1st of each month for the days since the last debit.
+ * Example: ₹1,00,000 drawn on 10 Jan → debit on 1 Feb for 22 days = 22 × ₹28.77 = ₹632.88.
+ */
+import { CONFIG, type Config } from "@/config/defaults";
+import { eligibleLimit, isEligible } from "./eligibility";
+import { accrue, type BalancePoint } from "./interest";
+import { round2 } from "./money";
+import type { Holding } from "./types";
+
+/** The subset of a ledger entry the maths needs. */
+export interface LedgerEntry {
+  date: string;
+  type: string;
+  amount: number;
+}
+
+/** Entries that change what is owed: withdrawals add; repayments and forced sales reduce. */
+const SIGN: Record<string, number> = { withdraw: 1, repay: -1, forced_sale: -1 };
+
+/** Drawn balance over time, one point per date that changed it (same-day entries merged). */
+export function balanceHistory(ledger: readonly LedgerEntry[]): BalancePoint[] {
+  const points: BalancePoint[] = [];
+  let drawn = 0;
+  for (const e of [...ledger].sort((a, b) => a.date.localeCompare(b.date))) {
+    const sign = SIGN[e.type];
+    if (!sign) continue;
+    drawn = Math.max(0, round2(drawn + sign * e.amount));
+    const last = points[points.length - 1];
+    if (last && last.date === e.date) last.drawn = drawn;
+    else points.push({ date: e.date, drawn });
+  }
+  return points;
+}
+
+/** First day of the month after `iso`: the next interest debit date. */
+export function nextDebitDate(iso: string): string {
+  const [y, m] = iso.split("-").map(Number);
+  return m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, "0")}-01`;
+}
+
+/** Debit dates (1st of each month) after `from` and on or before `to`. */
+export function debitDatesBetween(from: string, to: string): string[] {
+  const out: string[] = [];
+  for (let d = nextDebitDate(from); d <= to; d = nextDebitDate(d)) out.push(d);
+  return out;
+}
+
+/** Interest to debit on `debitDate`, for the days since `since` (the last debit or first withdrawal). */
+export function interestDue(ledger: readonly LedgerEntry[], since: string, debitDate: string, cfg: Config = CONFIG): number {
+  return accrue(balanceHistory(ledger), since, debitDate, cfg.annualRate);
+}
+
+/**
+ * Smallest repayment that brings the cushion back to `target` (25% "safe" by default).
+ * Cushion = 1 − drawn ÷ limit, so drawn must fall to limit × (1 − target).
+ * Example: limit ₹2,00,000, drawn ₹1,80,000 → ₹1,80,000 − ₹1,50,000 = ₹30,000.
+ */
+export function repayToSafe(drawn: number, limit: number, target: number = CONFIG.band.green): number {
+  return Math.max(0, Math.ceil(drawn - limit * (1 - target)));
+}
+
+/** What pledging every eligible, still-unpledged holding would add to the limit. */
+export function pledgeMorePotential(
+  holdings: Holding[],
+  pledgedIds: readonly string[],
+  cfg: Config = CONFIG,
+): { ids: string[]; adds: number } {
+  const all = holdings.filter((h) => isEligible(h, cfg)).map((h) => h.id);
+  const ids = all.filter((id) => !pledgedIds.includes(id));
+  const adds = eligibleLimit(holdings, [...pledgedIds, ...ids], cfg) - eligibleLimit(holdings, pledgedIds, cfg);
+  return { ids, adds: round2(adds) };
+}
+
+/** Loan-to-value: what you owe as a share of what you've pledged (0 if nothing pledged). */
+export function loanToValue(drawn: number, pledgedValue: number): number {
+  return pledgedValue > 0 ? drawn / pledgedValue : 0;
+}

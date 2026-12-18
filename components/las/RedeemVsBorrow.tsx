@@ -63,7 +63,7 @@ export function RedeemVsBorrowSheet({
               ))}
             </select>
           </label>
-          <fieldset className="flex flex-col gap-1.5">
+          <fieldset className="flex min-w-0 flex-col gap-1.5">
             <legend className="mb-1.5 text-[14px] font-medium text-ink-muted">{t("rvb.months")}</legend>
             <div className="grid grid-cols-4 gap-2">
               {MONTHS.map((m) => (

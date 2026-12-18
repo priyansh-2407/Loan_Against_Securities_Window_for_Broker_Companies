@@ -161,7 +161,22 @@ button,
   transition: transform 180ms var(--ease-out), background-color 180ms ease;
 }
 
+/* Health gauge: eases to a new value after a market move or repayment (not tied to the slider). */
+.gauge-arc {
+  transition: stroke-dashoffset 320ms var(--ease-out), stroke 200ms ease;
+}
+
+/* What-if slider: native range, brand colour, comfortable thumb. */
+.range {
+  accent-color: var(--primary);
+  cursor: pointer;
+  touch-action: pan-y;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .gauge-arc {
+    transition: stroke 150ms ease;
+  }
   .cushion-fill {
     transition: background-color 150ms ease;
   }

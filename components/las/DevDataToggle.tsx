@@ -19,7 +19,7 @@ function Toggle() {
   const mode: DataMode | null = MODES.includes(raw as DataMode) ? (raw as DataMode) : null;
 
   useEffect(() => {
-    if (hydrated && mode) useApp.setState({ holdings: holdingsFor(mode) });
+    if (hydrated && mode) useApp.setState({ holdings: holdingsFor(mode), basePrices: null, marketMove: 0 });
   }, [hydrated, mode]);
 
   return (

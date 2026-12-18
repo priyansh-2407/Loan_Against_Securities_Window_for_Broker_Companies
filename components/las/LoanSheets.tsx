@@ -1,0 +1,215 @@
+"use client";
+/**
+ * Dashboard fix sheets (F5):
+ * - RepaySheet: repay part or all, with a one-tap "back to 25%" amount from the engine.
+ * - SaleSheet: exactly what the lender would sell at a given fall, in the user's order,
+ *   plus editing the order itself (sell_order_changed).
+ */
+import { useState } from "react";
+import { toast } from "sonner";
+import { Button } from "@/components/las/Button";
+import { CushionBar } from "@/components/las/CushionBar";
+import { useHoldingName } from "@/components/las/Holding";
+import { SellOrderList } from "@/components/las/SellOrderList";
+import { Sheet } from "@/components/las/Sheet";
+import { DEMO_BANK } from "@/lib/data/portfolio";
+import {
+  cushion,
+  eligibleLimit,
+  formatINR,
+  formatINRShort,
+  formatPct,
+  planForcedSale,
+  repayToSafe,
+  stress,
+} from "@/lib/engine";
+import { useT } from "@/lib/i18n";
+import { useApp } from "@/lib/state/store";
+
+export function RepaySheet({
+  open,
+  onOpenChange,
+  source,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** Where the user came from, for analytics (alert fix vs action row). */
+  source: string;
+}) {
+  const t = useT();
+  const holdings = useApp((s) => s.holdings);
+  const loan = useApp((s) => s.loan);
+  const repay = useApp((s) => s.repay);
+  const track = useApp((s) => s.track);
+  const limit = eligibleLimit(holdings, loan.pledgedIds);
+  const drawn = loan.drawn;
+  const toSafe = Math.min(drawn, repayToSafe(drawn, limit));
+  const [amount, setAmount] = useState(0);
+  const over = amount > drawn;
+  const valid = amount > 0 && !over;
+
+  const confirm = () => {
+    const after = drawn - amount;
+    repay(amount);
+    track("fix_action", { fix: "repay", amount, source });
+    toast.success(t("repay.done", { amount: formatINR(amount), pct: formatPct(Math.max(0, cushion(after, limit))) }));
+    setAmount(0);
+    onOpenChange(false);
+  };
+
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange} title={t("repay.title")} description={t("repay.desc")}>
+      <div className="flex flex-col gap-4">
+        <label className="flex flex-col rounded-2xl border border-border bg-card px-4 py-3 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15">
+          <span className="flex items-baseline justify-between gap-3 text-[14px] text-ink-muted">
+            <span>{t("repay.label")}</span>
+            <span className="tabular">{t("repay.owe", { amount: formatINR(drawn) })}</span>
+          </span>
+          <span className="mt-1 flex items-baseline gap-1">
+            <span aria-hidden className="text-[28px] font-semibold text-ink-muted">
+              ₹
+            </span>
+            <input
+              inputMode="numeric"
+              autoComplete="off"
+              enterKeyHint="done"
+              placeholder="0"
+              aria-invalid={over}
+              value={amount ? amount.toLocaleString("en-IN") : ""}
+              onChange={(e) => setAmount(Number(e.target.value.replace(/\D/g, "").slice(0, 10)) || 0)}
+              className="tabular w-full min-w-0 bg-transparent text-[30px] font-semibold leading-tight focus-visible:outline-none placeholder:text-border"
+            />
+          </span>
+        </label>
+        {over && (
+          <p role="alert" className="-mt-2 text-[14px] font-medium text-risk">
+            {t("repay.over", { amount: formatINR(drawn) })}
+          </p>
+        )}
+        <div className="flex flex-wrap gap-2">
+          {toSafe > 0 && toSafe < drawn && (
+            <Chip active={amount === toSafe} onClick={() => setAmount(toSafe)}>
+              {t("repay.toSafe", { amount: formatINRShort(toSafe) })}
+            </Chip>
+          )}
+          <Chip active={amount === drawn} onClick={() => setAmount(drawn)}>
+            {t("repay.all", { amount: formatINRShort(drawn) })}
+          </Chip>
+        </div>
+        <div className="rounded-2xl border border-border p-4">
+          <CushionBar used={valid ? drawn - amount : drawn} limit={limit} />
+        </div>
+        <p className="text-[14px] text-ink-muted">{t("repay.from", { bank: `${DEMO_BANK.name} ${DEMO_BANK.masked}` })}</p>
+        <Button disabled={!valid} onClick={confirm}>
+          {valid ? t("repay.cta", { amount: formatINR(amount) }) : t("dash.act.repay")}
+        </Button>
+      </div>
+    </Sheet>
+  );
+}
+
+function Chip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={`pressable tabular min-h-11 rounded-full border px-4 text-[15px] font-medium ${
+        active ? "border-primary bg-primary-tint text-primary" : "border-border bg-card text-ink"
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
+
+export function SaleSheet({
+  open,
+  onOpenChange,
+  fall,
+  holdingId,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** The what-if fall to preview (fraction), and the one holding that falls, if any. */
+  fall: number;
+  holdingId?: string;
+}) {
+  const t = useT();
+  const name = useHoldingName();
+  const holdings = useApp((s) => s.holdings);
+  const loan = useApp((s) => s.loan);
+  const setSellOrder = useApp((s) => s.setSellOrder);
+  const track = useApp((s) => s.track);
+  const [order, setOrder] = useState(loan.sellOrder);
+  const changed = order.join() !== loan.sellOrder.join();
+
+  // Sale plan at the stressed prices, in the order shown (so edits preview instantly).
+  const s = stress(holdings, loan.pledgedIds, loan.drawn, { fall, holdingId });
+  const plan = s.shortfall > 0 ? planForcedSale(s.holdingsAfter, order, loan.pledgedIds, loan.drawn) : null;
+  const pct = formatPct(fall);
+
+  return (
+    <Sheet
+      open={open}
+      onOpenChange={(o) => {
+        if (!o) setOrder(useApp.getState().loan.sellOrder);
+        onOpenChange(o);
+      }}
+      title={t("sale.title")}
+      description={t("sale.desc")}
+    >
+      <div className="flex flex-col gap-5">
+        <section>
+          {plan ? (
+            <>
+              <p className="text-[15px] font-medium">{t("sale.at", { pct })}</p>
+              <ol className="mt-2 flex flex-col divide-y divide-border rounded-2xl border border-border bg-card">
+                {plan.sales.map((sale) => {
+                  const h = holdings.find((x) => x.id === sale.holdingId);
+                  return h ? (
+                    <li key={sale.holdingId} className="flex items-start justify-between gap-3 px-4 py-3">
+                      <span className="min-w-0 text-[15px]">{name(h)}</span>
+                      <span className="tabular shrink-0 text-right text-[14px] text-ink-muted">
+                        {t("sale.units", {
+                          units: sale.units.toLocaleString("en-IN", { maximumFractionDigits: 3 }),
+                          amount: formatINR(sale.proceeds),
+                        })}
+                      </span>
+                    </li>
+                  ) : null;
+                })}
+                <li className="flex items-center justify-between gap-3 px-4 py-3 font-semibold">
+                  <span className="text-[15px]">{t("sale.total")}</span>
+                  <span className="tabular text-[15px]">{formatINR(plan.totalProceeds)}</span>
+                </li>
+              </ol>
+              {plan.uncovered > 0 && (
+                <p className="mt-2 rounded-xl bg-risk-tint px-3 py-2.5 text-[14px] text-risk">
+                  {t("sale.uncovered", { amount: formatINR(plan.uncovered) })}
+                </p>
+              )}
+            </>
+          ) : (
+            <p className="rounded-xl bg-safe-tint px-3 py-2.5 text-[15px] text-safe">{t("sale.none", { pct })}</p>
+          )}
+        </section>
+        <section className="flex flex-col gap-2">
+          <h3 className="text-[15px] font-semibold">{t("sale.orderTitle")}</h3>
+          <SellOrderList holdings={holdings} order={order} onChange={setOrder} />
+          {changed && (
+            <Button
+              onClick={() => {
+                setSellOrder(order);
+                track("sell_order_changed", { from: "dashboard" });
+                toast.success(t("sale.saved"));
+              }}
+            >
+              {t("sale.save")}
+            </Button>
+          )}
+        </section>
+      </div>
+    </Sheet>
+  );
+}

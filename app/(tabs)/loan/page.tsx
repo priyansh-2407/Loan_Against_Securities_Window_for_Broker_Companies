@@ -1,53 +1,159 @@
 "use client";
-import { Hydrated } from "@/components/las/Providers";
+/**
+ * F5 Loan health dashboard.
+ * Order on the page follows what a worried borrower needs first:
+ * alert + fix (if any) → health gauge and numbers → what-if → interest → sell order → history.
+ */
 import { HandCoins } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { ButtonLink } from "@/components/las/Button";
-import { CushionBar } from "@/components/las/CushionBar";
-import { eligibleLimit, formatINR } from "@/lib/engine";
+import {
+  AlertCard,
+  DemoControls,
+  HealthGauge,
+  History,
+  InterestCard,
+  SellOrderCard,
+  WhatIf,
+  useLoanNumbers,
+} from "@/components/las/LoanCards";
+import { RepaySheet, SaleSheet } from "@/components/las/LoanSheets";
+import { Hydrated } from "@/components/las/Providers";
+import { alertTier, cushion, formatINRShort, pledgeMorePotential, repayToSafe } from "@/lib/engine";
 import { useT } from "@/lib/i18n";
 import { useApp } from "@/lib/state/store";
 
-/** Loan tab. Until F5, shows the empty state. */
-function LoanPageContent() {
+function Dashboard() {
   const t = useT();
+  const router = useRouter();
   const track = useApp((s) => s.track);
   const holdings = useApp((s) => s.holdings);
   const pledgedIds = useApp((s) => s.loan.pledgedIds);
-  const limit = eligibleLimit(holdings, pledgedIds);
-  const drawn = useApp((s) => s.loan.drawn);
+  const { limit, drawn, available } = useLoanNumbers();
+  const tier = drawn > 0 ? alertTier(cushion(drawn, limit)) : "none";
+  // In a margin call the fix is the shortfall (what cures it); otherwise, back to a 25% cushion.
+  const repayAmount =
+    tier === "margin_call" ? Math.ceil(drawn - limit) : Math.min(drawn, repayToSafe(drawn, limit));
+  const more = pledgeMorePotential(holdings, pledgedIds);
 
-  // Interim until F5: show what's drawn and the cushion.
-  if (pledgedIds.length > 0 && drawn > 0) {
-    return (
-      <div className="enter flex flex-col gap-4 px-5 pt-6">
-        <h1 className="text-[24px] font-semibold">{t("loan.active.title")}</h1>
-        <section className="rounded-2xl border border-border bg-card p-5">
-          <p className="text-[15px] text-ink-muted">{t("loan.active.drawn")}</p>
-          <p className="tabular text-[36px] font-semibold leading-tight tracking-tight">{formatINR(drawn)}</p>
-          <p className="mt-1 text-[15px] text-ink-muted">
-            {t("loan.active.available", { amount: formatINR(Math.max(0, limit - drawn)) })}
-          </p>
-        </section>
-        <section className="rounded-2xl border border-border bg-card p-4">
-          <CushionBar used={drawn} limit={limit} />
-        </section>
-        <p className="text-[14px] text-ink-muted">{t("loan.active.body")}</p>
-      </div>
-    );
-  }
+  const [repayOpen, setRepayOpen] = useState(false);
+  const [repaySource, setRepaySource] = useState("actions");
+  const [sale, setSale] = useState<{ open: boolean; fall: number; holdingId?: string }>({ open: false, fall: 0.2 });
 
-  if (pledgedIds.length > 0) {
-    return (
-      <div className="enter flex flex-col items-center gap-2 px-6 pt-20 text-center">
-        <h1 className="text-[20px] font-semibold">{t("loan.ready.title")}</h1>
-        <p className="tabular text-[40px] font-semibold leading-tight tracking-tight">{formatINR(limit)}</p>
-        <p className="max-w-72 text-[15px] text-ink-muted">{t("loan.ready.body")}</p>
-        <ButtonLink href="/withdraw" onClick={() => track("withdraw_started", { from: "loan_tab" })} className="mt-4">
-          {t("loan.ready.cta")}
-        </ButtonLink>
-      </div>
-    );
-  }
+  // Log each alert tier once when it first appears (not on every render).
+  const lastTier = useRef<string>("none");
+  useEffect(() => {
+    if (tier !== "none" && tier !== lastTier.current) track("alert_shown", { tier, cushion: Math.round(cushion(drawn, limit) * 1000) / 1000 });
+    lastTier.current = tier;
+  }, [tier, drawn, limit, track]);
+
+  const openRepay = (source: string) => {
+    setRepaySource(source);
+    setRepayOpen(true);
+  };
+  const pledgeMore = (source: string) => {
+    track("fix_action", { fix: "pledge_more", source });
+    router.push("/pledge");
+  };
+  // "What would be sold" from an alert: preview the current shortfall, or the fall that would cause one.
+  const seeSale = (source: string) => {
+    track("fix_action", { fix: "see_sale", source });
+    const c = cushion(drawn, limit);
+    setSale({ open: true, fall: c < 0 ? 0 : Math.min(0.4, Math.ceil(Math.max(0, c) * 100 + 1) / 100) });
+  };
+  const fixBtn = "pressable min-h-11 rounded-full px-4 text-[15px] font-medium";
+
+  return (
+    <div className="enter flex flex-col gap-4 px-5 pb-6 pt-6">
+      <h1 className="text-[24px] font-semibold">{t("dash.title")}</h1>
+
+      <AlertCard tier={tier} drawn={drawn} limit={limit} repay={repayAmount}>
+        {repayAmount > 0 && (
+          <button type="button" onClick={() => openRepay("alert")} className={`${fixBtn} bg-primary text-white`}>
+            {t("fix.repay", { amount: formatINRShort(repayAmount) })}
+          </button>
+        )}
+        {more.ids.length > 0 && (
+          <button type="button" onClick={() => pledgeMore("alert")} className={`${fixBtn} border border-primary bg-card text-primary`}>
+            {t("fix.pledgeAdds", { amount: formatINRShort(more.adds) })}
+          </button>
+        )}
+        <button type="button" onClick={() => seeSale("alert")} className={`${fixBtn} border border-border bg-card text-ink`}>
+          {t("fix.sale")}
+        </button>
+      </AlertCard>
+
+      <section className="rounded-2xl border border-border bg-card p-4">
+        <HealthGauge drawn={drawn} limit={limit} />
+        <dl className="mt-4 grid grid-cols-3 divide-x divide-border border-t border-border pt-3 text-center">
+          {[
+            [t("dash.drawn"), drawn],
+            [t("dash.limit"), limit],
+            [t("dash.available"), available],
+          ].map(([k, v]) => (
+            <div key={k as string} className="px-1">
+              <dt className="text-[13px] text-ink-muted">{k}</dt>
+              <dd className="tabular text-[17px] font-semibold">{formatINRShort(v as number)}</dd>
+            </div>
+          ))}
+        </dl>
+        <div className="mt-4 grid grid-cols-3 gap-2">
+          <ButtonLink
+            href="/withdraw"
+            size="md"
+            variant="secondary"
+            onClick={() => track("withdraw_started", { from: "dashboard" })}
+            aria-disabled={available <= 0}
+            className={available <= 0 ? "pointer-events-none opacity-50" : ""}
+          >
+            {t("dash.act.withdraw")}
+          </ButtonLink>
+          <button
+            type="button"
+            disabled={drawn <= 0}
+            onClick={() => openRepay("actions")}
+            className="pressable min-h-11 rounded-full border border-border bg-card text-[15px] font-medium disabled:opacity-50"
+          >
+            {t("dash.act.repay")}
+          </button>
+          <button
+            type="button"
+            disabled={more.ids.length === 0}
+            onClick={() => pledgeMore("actions")}
+            className="pressable min-h-11 rounded-full border border-border bg-card text-[15px] font-medium disabled:opacity-50"
+          >
+            {t("dash.act.pledge")}
+          </button>
+        </div>
+      </section>
+
+      {drawn > 0 && <WhatIf onSeeSale={(fall, holdingId) => setSale({ open: true, fall, holdingId })} />}
+      <InterestCard />
+      <SellOrderCard onEdit={() => setSale((s) => ({ ...s, open: true }))} />
+      <History />
+      <DemoControls />
+
+      <RepaySheet open={repayOpen} onOpenChange={setRepayOpen} source={repaySource} />
+      <SaleSheet
+        open={sale.open}
+        onOpenChange={(open) => setSale((s) => ({ ...s, open }))}
+        fall={sale.fall}
+        holdingId={sale.holdingId}
+      />
+    </div>
+  );
+}
+
+function LoanPageContent() {
+  const t = useT();
+  const track = useApp((s) => s.track);
+  const pledgedIds = useApp((s) => s.loan.pledgedIds);
+  const holdings = useApp((s) => s.holdings);
+  // Same rule as the withdraw screen: only pledges of holdings that still exist count.
+  const active = pledgedIds.some((id) => holdings.some((h) => h.id === id));
+
+  if (active) return <Dashboard />;
 
   return (
     <div className="enter flex flex-col items-center gap-3 px-6 pt-24 text-center">
