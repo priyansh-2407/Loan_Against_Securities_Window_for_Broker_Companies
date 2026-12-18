@@ -1,0 +1,116 @@
+/**
+ * Redeem vs borrow: what does it cost to raise the same amount each way?
+ *
+ *   Redeem cost = exit load (if inside the lock period)
+ *               + capital-gains tax ESTIMATE
+ *               + growth you give up over the period (an assumption, not a promise)
+ *   Borrow cost = interest over the period + processing fee
+ *
+ * We report two break-evens so the verdict is honest and never pushes borrowing:
+ *  - counting only CERTAIN costs (exit load + tax vs interest + fee), and
+ *  - also counting expected growth (uncertain).
+ * This is an estimate for the user's own numbers, not investment advice.
+ */
+import { CONFIG, type Config } from "@/config/defaults";
+import { daysBetween } from "./dates";
+import { round2 } from "./money";
+import type { AssetKind, Holding } from "./types";
+
+const EQUITY_LIKE: ReadonlySet<AssetKind> = new Set(["equity_mf", "share", "etf", "reit", "invit"]);
+const HORIZON_MONTHS = 60;
+
+export interface RvbInput {
+  amount: number;
+  months: number;
+  holding: Holding;
+  today: string;
+  /** True if the one-time processing fee was already paid for this loan. */
+  feeAlreadyPaid?: boolean;
+  /** Override the expected yearly growth for this holding. */
+  expectedReturn?: number;
+}
+
+export interface RvbResult {
+  redeem: { exitLoad: number; tax: number; growthForgone: number; certain: number; total: number };
+  borrow: { interest: number; fee: number; total: number };
+  /** Borrowing is cheaper than redeeming if repaid within this many months (certain costs only). 0 = never. */
+  breakevenCertainMonths: number;
+  /** Same, also counting expected growth. */
+  breakevenWithGrowthMonths: number;
+  /** True if a break-even reaches the 5-year horizon (we don't extrapolate further). */
+  certainBeyondHorizon: boolean;
+  withGrowthBeyondHorizon: boolean;
+  cheaper: "borrow" | "redeem";
+}
+
+/** Exit load and tax don't depend on the period: you pay them the day you redeem. */
+function upfrontRedeemCosts(input: RvbInput, cfg: Config) {
+  const { amount, holding: h, today } = input;
+  const heldDays = daysBetween(h.buyDate, today);
+  const exitLoad = h.kind === "equity_mf" && heldDays < cfg.exitLoad.days ? amount * cfg.exitLoad.pct : 0;
+  const gainShare = h.price > 0 ? Math.max(0, 1 - h.avgCost / h.price) : 0;
+  const gains = amount * gainShare;
+  let tax: number;
+  if (EQUITY_LIKE.has(h.kind)) {
+    tax =
+      heldDays < cfg.tax.equityLongTermDays
+        ? gains * cfg.tax.equityStcg
+        : Math.max(0, gains - cfg.tax.equityLtcgExemption) * cfg.tax.equityLtcg;
+  } else {
+    tax = gains * cfg.tax.debtSlab;
+  }
+  return { exitLoad, tax };
+}
+
+function growth(amount: number, yearly: number, months: number): number {
+  return amount * (Math.pow(1 + yearly, months / 12) - 1);
+}
+
+function borrowCost(amount: number, months: number, fee: number, cfg: Config): number {
+  return (amount * cfg.annualRate * months) / 12 + fee;
+}
+
+/** Largest whole month m ≤ 60 where borrowing is no dearer than redeeming. */
+function breakeven(cost: (m: number) => { borrow: number; redeem: number }): { months: number; beyond: boolean } {
+  let last = 0;
+  for (let m = 1; m <= HORIZON_MONTHS; m++) {
+    const c = cost(m);
+    if (c.borrow <= c.redeem) last = m;
+    else break;
+  }
+  return { months: last, beyond: last === HORIZON_MONTHS };
+}
+
+export function redeemVsBorrow(input: RvbInput, cfg: Config = CONFIG): RvbResult {
+  const { amount, months, holding } = input;
+  const yearly = input.expectedReturn ?? cfg.expectedReturn[holding.kind];
+  const fee = input.feeAlreadyPaid ? 0 : cfg.processingFee;
+  const { exitLoad, tax } = upfrontRedeemCosts(input, cfg);
+  const certain = exitLoad + tax;
+  const growthForgone = growth(amount, yearly, months);
+  const interest = (amount * cfg.annualRate * months) / 12;
+
+  const be1 = breakeven((m) => ({ borrow: borrowCost(amount, m, fee, cfg), redeem: certain }));
+  const be2 = breakeven((m) => ({
+    borrow: borrowCost(amount, m, fee, cfg),
+    redeem: certain + growth(amount, yearly, m),
+  }));
+
+  const redeemTotal = certain + growthForgone;
+  const borrowTotal = interest + fee;
+  return {
+    redeem: {
+      exitLoad: round2(exitLoad),
+      tax: round2(tax),
+      growthForgone: round2(growthForgone),
+      certain: round2(certain),
+      total: round2(redeemTotal),
+    },
+    borrow: { interest: round2(interest), fee, total: round2(borrowTotal) },
+    breakevenCertainMonths: be1.months,
+    breakevenWithGrowthMonths: be2.months,
+    certainBeyondHorizon: be1.beyond,
+    withGrowthBeyondHorizon: be2.beyond,
+    cheaper: borrowTotal <= redeemTotal ? "borrow" : "redeem",
+  };
+}
