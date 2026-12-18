@@ -52,6 +52,8 @@ interface State {
   setUnits: (id: string, units: number) => void;
   /** Confirm a pledge (after OTP): records which holdings are pledged and the sell order. */
   pledge: (pledgedIds: string[], sellOrder: string[], limit: number) => void;
+  /** Draw money from the limit. The one-time processing fee is charged with the first withdrawal. */
+  withdraw: (amount: number, fee: number) => void;
   track: (name: EventName, props?: AnalyticsEvent["props"]) => void;
   /** Clears the demo but keeps past analytics events (new session). */
   resetDemo: () => void;
@@ -121,6 +123,16 @@ export const useApp = create<State>()(
             ],
           },
         })),
+      withdraw: (amount, fee) =>
+        set((s) => {
+          const n = s.loan.ledger.length;
+          const ledger: Txn[] = [
+            ...s.loan.ledger,
+            { id: `w${n + 1}`, date: s.clock, type: "withdraw", amount },
+          ];
+          if (!s.loan.feePaid && fee > 0) ledger.push({ id: `f${n + 2}`, date: s.clock, type: "fee", amount: fee });
+          return { loan: { ...s.loan, drawn: s.loan.drawn + amount, feePaid: true, ledger } };
+        }),
       track: (name, props) =>
         set((s) => ({ events: [...s.events, { name, props, session: s.session, ts: Date.now() }].slice(-2000) })),
       resetDemo: () => set({ ...freshDemo() }),

@@ -20,10 +20,8 @@ describe("redeem vs borrow: ₹2L for 6 months from an equity fund held 8 months
   });
   it("certain costs only: borrowing is cheaper if repaid within 4 months (₹7,999 ≤ ₹8,000; month 5 is ₹9,749)", () =>
     expect(r.breakevenCertainMonths).toBe(4));
-  it("with 12% expected growth, borrowing stays cheaper through the 5-year horizon", () => {
-    expect(r.breakevenWithGrowthMonths).toBe(60);
-    expect(r.withGrowthBeyondHorizon).toBe(true);
-  });
+  it("counting 12% growth over 6 months: ₹8,000 + ₹11,660.10 − ₹11,499 = borrowing costs ₹8,161.10 less", () =>
+    expect(r.withGrowthGap).toBeCloseTo(8161.1, 1));
   it("cheaper for 6 months (counting growth): borrow", () => expect(r.cheaper).toBe("borrow"));
 });
 
@@ -59,7 +57,19 @@ describe("redeem vs borrow edge cases", () => {
   it("lower growth assumption (6%) can make redeeming cheaper over a long period", () => {
     const r = redeemVsBorrow({ ...base, months: 36, expectedReturn: 0.06 });
     expect(r.cheaper).toBe("redeem");
-    expect(r.breakevenWithGrowthMonths).toBeLessThan(36);
+    expect(r.withGrowthGap).toBeLessThan(0);
+  });
+
+  it("no exit load or tax: fee makes borrowing dearer in month 1, growth makes it cheaper by month 6", () => {
+    // Found in the browser: ₹1.9L from an index fund with nothing to pay on selling.
+    // 1 month: interest ₹1,662.50 + fee ₹999 = ₹2,661.50 vs growth ₹1,802.87 → selling cheaper by ₹858.63.
+    // 6 months: interest ₹9,975 + ₹999 = ₹10,974 vs growth ₹11,077.10 → borrowing cheaper by ₹103.10.
+    const old = mk("o", "equity_mf", 2000, 100, { avgCost: 99, buyDate: "2024-01-01" });
+    const one = redeemVsBorrow({ amount: 190000, months: 1, holding: old, today: "2026-12-18" });
+    const six = redeemVsBorrow({ amount: 190000, months: 6, holding: old, today: "2026-12-18" });
+    expect(one.breakevenCertainMonths).toBe(0);
+    expect(one.withGrowthGap).toBeCloseTo(-858.63, 1);
+    expect(six.withGrowthGap).toBeCloseTo(103.1, 1);
   });
 });
 

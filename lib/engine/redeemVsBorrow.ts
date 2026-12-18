@@ -6,9 +6,12 @@
  *               + growth you give up over the period (an assumption, not a promise)
  *   Borrow cost = interest over the period + processing fee
  *
- * We report two break-evens so the verdict is honest and never pushes borrowing:
- *  - counting only CERTAIN costs (exit load + tax vs interest + fee), and
- *  - also counting expected growth (uncertain).
+ * We report two things so the verdict is honest and never pushes borrowing:
+ *  - a break-even counting only CERTAIN costs (exit load + tax vs interest + fee). Redeem cost
+ *    is fixed and borrow cost only grows, so "cheaper if repaid within N months" is well defined;
+ *  - the gap at the user's chosen duration, also counting expected growth (uncertain).
+ *    No break-even here: with the fee paid up front and growth compounding, borrowing can be
+ *    dearer early and cheaper later, so a single "within N months" would be wrong.
  * This is an estimate for the user's own numbers, not investment advice.
  */
 import { CONFIG, type Config } from "@/config/defaults";
@@ -35,11 +38,10 @@ export interface RvbResult {
   borrow: { interest: number; fee: number; total: number };
   /** Borrowing is cheaper than redeeming if repaid within this many months (certain costs only). 0 = never. */
   breakevenCertainMonths: number;
-  /** Same, also counting expected growth. */
-  breakevenWithGrowthMonths: number;
-  /** True if a break-even reaches the 5-year horizon (we don't extrapolate further). */
+  /** True if the certain break-even reaches the 5-year horizon (we don't extrapolate further). */
   certainBeyondHorizon: boolean;
-  withGrowthBeyondHorizon: boolean;
+  /** At the chosen duration, counting expected growth: redeem total − borrow total (> 0 = borrowing costs less). */
+  withGrowthGap: number;
   cheaper: "borrow" | "redeem";
 }
 
@@ -98,10 +100,6 @@ export function redeemVsBorrow(input: RvbInput, cfg: Config = CONFIG): RvbResult
   const interest = (amount * cfg.annualRate * months) / 12;
 
   const be1 = breakeven((m) => ({ borrow: borrowCost(amount, m, fee, cfg), redeem: certain }));
-  const be2 = breakeven((m) => ({
-    borrow: borrowCost(amount, m, fee, cfg),
-    redeem: certain + growth(amount, yearly, m),
-  }));
 
   const redeemTotal = certain + growthForgone;
   const borrowTotal = interest + fee;
@@ -115,9 +113,8 @@ export function redeemVsBorrow(input: RvbInput, cfg: Config = CONFIG): RvbResult
     },
     borrow: { interest: round2(interest), fee, total: round2(borrowTotal) },
     breakevenCertainMonths: be1.months,
-    breakevenWithGrowthMonths: be2.months,
     certainBeyondHorizon: be1.beyond,
-    withGrowthBeyondHorizon: be2.beyond,
+    withGrowthGap: round2(redeemTotal - borrowTotal),
     cheaper: borrowTotal <= redeemTotal ? "borrow" : "redeem",
   };
 }

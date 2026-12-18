@@ -71,10 +71,18 @@ html[lang="hi"] body {
   line-height: 1.6;
 }
 
-input,
-textarea,
-select {
-  font-size: 16px; /* stops iOS zooming into inputs */
+/* In the base layer so utilities (e.g. a 36px amount field) can still override them. */
+@layer base {
+  input,
+  textarea,
+  select {
+    font-size: 16px; /* stops iOS zooming into inputs; never go below this */
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
 }
 
 button,
@@ -90,11 +98,6 @@ button,
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
-}
-
-:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 2px;
 }
 
 .tabular {
@@ -153,7 +156,15 @@ button,
   }
 }
 
+/* Cushion bar: short, interruptible transform transition (retargets smoothly while typing). */
+.cushion-fill {
+  transition: transform 180ms var(--ease-out), background-color 180ms ease;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .cushion-fill {
+    transition: background-color 150ms ease;
+  }
   .success-pop {
     animation: fade 150ms ease both;
   }

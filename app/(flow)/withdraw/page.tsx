@@ -1,5 +1,338 @@
-import { ComingSoon } from "@/components/las/ComingSoon";
+"use client";
+/**
+ * F4 Withdraw: amount → review → done.
+ * - Live safety cushion as the user types (research Q7: 47% would take more than they need).
+ * - Quick picks never include the full limit (engine: quickPicks).
+ * - When the amount leaves a thin cushion, the fix is shown in ₹ ("take ₹X or less").
+ * - Redeem vs borrow in a sheet: conditional, labelled an estimate, never advice.
+ * - Every number (rate, fee, interest a month, bank) before confirming.
+ */
+import { BadgeCheck, ChevronRight, Scale } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { Button, ButtonLink } from "@/components/las/Button";
+import { FlowBar, StickyFooter } from "@/components/las/Chrome";
+import { CushionBar } from "@/components/las/CushionBar";
+import { Hydrated } from "@/components/las/Providers";
+import { RedeemVsBorrowSheet } from "@/components/las/RedeemVsBorrow";
+import { CONFIG } from "@/config/defaults";
+import { DEMO_BANK } from "@/lib/data/portfolio";
+import {
+  cushion,
+  cushionBand,
+  eligibleLimit,
+  formatINR,
+  formatINRShort,
+  formatPct,
+  monthlyInterest,
+  quickPicks,
+  safeWithdrawMax,
+  validateWithdraw,
+} from "@/lib/engine";
+import { useT, type Key } from "@/lib/i18n";
+import { useApp } from "@/lib/state/store";
 
-export default function WithdrawPlaceholder() {
-  return <ComingSoon />;
+type Phase = "amount" | "review" | "done";
+const MAX_DIGITS = 10; // ₹99,99,99,999: far above the ₹1 crore cap, so the cap message shows instead.
+
+export default function WithdrawPage() {
+  return (
+    <Hydrated>
+      <Withdraw />
+    </Hydrated>
+  );
+}
+
+function Withdraw() {
+  const t = useT();
+  const router = useRouter();
+  const holdings = useApp((s) => s.holdings);
+  const loan = useApp((s) => s.loan);
+  const withdraw = useApp((s) => s.withdraw);
+  const track = useApp((s) => s.track);
+
+  const limit = eligibleLimit(holdings, loan.pledgedIds);
+  // Fixed when the flow opens, so the done screen still shows the right "before" numbers.
+  const [drawnBefore] = useState(loan.drawn);
+  const available = Math.max(0, Math.floor(limit - drawnBefore));
+  const [amount, setAmount] = useState(0);
+  const [phase, setPhase] = useState<Phase>("amount");
+
+  if (loan.pledgedIds.length === 0 || limit <= 0) {
+    return <Empty title="wd.none.title" body="wd.none.body" cta="wd.none.cta" href="/eligibility" />;
+  }
+  if (available <= 0 && phase === "amount") {
+    return <Empty title="wd.full.title" body="wd.full.body" cta="wd.full.cta" href="/loan" />;
+  }
+
+  const back = () => (phase === "review" ? setPhase("amount") : router.back());
+
+  return (
+    <>
+      <FlowBar
+        onBack={phase === "done" ? () => router.push("/loan") : back}
+        progress={phase === "amount" ? 0.5 : 1}
+        progressLabel={t("wd.step", { n: phase === "amount" ? 1 : 2 })}
+      />
+      <main className="flex flex-1 flex-col">
+        {phase === "amount" && (
+          <AmountStep
+            amount={amount}
+            setAmount={setAmount}
+            drawn={drawnBefore}
+            limit={limit}
+            available={available}
+            onNext={() => setPhase("review")}
+          />
+        )}
+        {phase === "review" && (
+          <ReviewStep
+            amount={amount}
+            drawn={drawnBefore}
+            limit={limit}
+            feePaid={loan.feePaid}
+            onConfirm={() => {
+              const after = drawnBefore + amount;
+              const c = cushion(after, limit);
+              withdraw(amount, CONFIG.processingFee);
+              track("withdraw_completed", {
+                amount,
+                pctOfLimit: Math.round((after / limit) * 1000) / 1000,
+                cushion: Math.round(c * 1000) / 1000,
+                band: cushionBand(c),
+                first: drawnBefore === 0,
+              });
+              setPhase("done");
+            }}
+          />
+        )}
+        {phase === "done" && <DoneStep amount={amount} drawn={drawnBefore + amount} limit={limit} />}
+      </main>
+    </>
+  );
+}
+
+function AmountStep({
+  amount,
+  setAmount,
+  drawn,
+  limit,
+  available,
+  onNext,
+}: {
+  amount: number;
+  setAmount: (n: number) => void;
+  drawn: number;
+  limit: number;
+  available: number;
+  onNext: () => void;
+}) {
+  const t = useT();
+  const [compare, setCompare] = useState(false);
+  const error = validateWithdraw(amount, available);
+  const after = drawn + amount;
+  const band = cushionBand(cushion(after, limit));
+  const safeMax = safeWithdrawMax(drawn, limit);
+  const chips = quickPicks(available, safeMax);
+  const showFix = amount > 0 && error === null && band !== "green" && safeMax > 0;
+
+  return (
+    <div key="amount" className="enter flex flex-1 flex-col">
+      <div className="flex flex-col gap-4 px-5 pt-2">
+        <h1 className="text-[24px] font-semibold leading-tight">{t("wd.title")}</h1>
+
+        <label className="flex flex-col rounded-2xl border border-border bg-card px-4 pb-3 pt-3 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15">
+          <span className="flex items-baseline justify-between gap-3 text-[14px] text-ink-muted">
+            <span>{t("wd.inputLabel")}</span>
+            <span className="tabular">
+              {t("wd.available")}: <span className="font-medium text-ink">{formatINR(available)}</span>
+            </span>
+          </span>
+          <span className="mt-1 flex items-baseline gap-1">
+            <span aria-hidden className="text-[32px] font-semibold text-ink-muted">
+              ₹
+            </span>
+            <input
+              inputMode="numeric"
+              autoComplete="off"
+              enterKeyHint="done"
+              placeholder="0"
+              aria-invalid={error === "over_available"}
+              aria-describedby="wd-error"
+              value={amount ? amount.toLocaleString("en-IN") : ""}
+              onChange={(e) => setAmount(Number(e.target.value.replace(/\D/g, "").slice(0, MAX_DIGITS)) || 0)}
+              className="tabular w-full min-w-0 bg-transparent text-[36px] focus-visible:outline-none font-semibold leading-tight tracking-tight outline-none placeholder:text-border"
+            />
+          </span>
+        </label>
+        {drawn > 0 && <p className="-mt-2 text-[14px] text-ink-muted">{t("wd.already", { amount: formatINR(drawn) })}</p>}
+        {error === "over_available" && (
+          <p id="wd-error" role="alert" className="-mt-2 text-[14px] font-medium text-risk">
+            {t("wd.over", { amount: formatINR(available) })}
+          </p>
+        )}
+
+        {chips.length > 0 && (
+          <div role="group" aria-label={t("wd.chips")} className="flex flex-wrap gap-2">
+            {chips.map((v) => (
+              <button
+                key={v}
+                type="button"
+                aria-pressed={amount === v}
+                onClick={() => setAmount(v)}
+                className={`pressable tabular min-h-11 rounded-full border px-4 text-[15px] font-medium ${
+                  amount === v ? "border-primary bg-primary-tint text-primary" : "border-border bg-card text-ink"
+                }`}
+              >
+                {formatINRShort(v)}
+              </button>
+            ))}
+          </div>
+        )}
+
+        <div className="rounded-2xl border border-border bg-card p-4">
+          <CushionBar used={after} limit={limit} />
+          {showFix && (
+            <div className="mt-3 flex items-center justify-between gap-3 border-t border-border pt-3">
+              <p className="text-[14px] text-ink-muted">{t("wd.safeFix", { amount: formatINR(safeMax) })}</p>
+              <button
+                type="button"
+                onClick={() => setAmount(safeMax)}
+                className="pressable tabular min-h-11 shrink-0 rounded-full border border-primary px-3 text-[14px] font-medium text-primary active:bg-primary-tint"
+              >
+                {t("wd.safeFixCta", { amount: formatINRShort(safeMax) })}
+              </button>
+            </div>
+          )}
+        </div>
+
+        {amount > 0 && error === null && (
+          <>
+            <p className="text-[14px] text-ink-muted">
+              {t("wd.interest", {
+                amount: formatINR(monthlyInterest(amount)),
+                rate: formatPct(CONFIG.annualRate, 1),
+              })}
+            </p>
+            <button
+              type="button"
+              onClick={() => setCompare(true)}
+              className="pressable flex min-h-16 items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 text-left"
+            >
+              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-primary-tint text-primary">
+                <Scale aria-hidden size={20} />
+              </span>
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="text-[15px] font-semibold">{t("wd.compare.title")}</span>
+                <span className="text-[14px] text-ink-muted">{t("wd.compare.body", { amount: formatINR(amount) })}</span>
+              </span>
+              <ChevronRight aria-hidden size={20} className="shrink-0 text-ink-muted" />
+            </button>
+          </>
+        )}
+      </div>
+      <RedeemVsBorrowSheet open={compare} onOpenChange={setCompare} amount={amount} />
+      <StickyFooter screen="withdraw_amount">
+        <Button disabled={error !== null} onClick={onNext}>
+          {t("wd.cta")}
+        </Button>
+      </StickyFooter>
+    </div>
+  );
+}
+
+function ReviewStep({
+  amount,
+  drawn,
+  limit,
+  feePaid,
+  onConfirm,
+}: {
+  amount: number;
+  drawn: number;
+  limit: number;
+  feePaid: boolean;
+  onConfirm: () => void;
+}) {
+  const t = useT();
+  const after = drawn + amount;
+  const c = cushion(after, limit);
+  const band = cushionBand(c);
+  const rows: [string, string][] = [
+    [t("wdr.to"), `${DEMO_BANK.name} ${DEMO_BANK.masked}`],
+    [
+      t("wdr.rate"),
+      t("wdr.rateValue", { rate: formatPct(CONFIG.annualRate, 1), amount: formatINR(monthlyInterest(after)) }),
+    ],
+    [t("wdr.fee"), feePaid ? t("wdr.feePaid") : t("wdr.feeValue", { fee: formatINR(CONFIG.processingFee) })],
+    [t("wdr.after"), `${formatPct(Math.max(0, c))} · ${t(`wd.band.${band}` as Key)}`],
+    [t("wdr.repay"), t("wdr.repayValue")],
+  ];
+
+  return (
+    <div key="review" className="enter flex flex-1 flex-col">
+      <div className="flex flex-col gap-4 px-5 pt-2">
+        <h1 className="text-[24px] font-semibold leading-tight">{t("wdr.title")}</h1>
+        <section className="rounded-2xl border border-border bg-card p-5 text-center">
+          <p className="text-[15px] text-ink-muted">{t("wdr.get")}</p>
+          <p className="tabular text-[36px] font-semibold leading-tight tracking-tight">{formatINR(amount)}</p>
+        </section>
+        <dl className="divide-y divide-border rounded-2xl border border-border bg-card">
+          {rows.map(([k, v]) => (
+            <div key={k} className="flex items-start justify-between gap-4 px-4 py-3">
+              <dt className="shrink-0 text-[15px] text-ink-muted">{k}</dt>
+              <dd className="tabular text-balance text-right text-[15px] font-medium">{v}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+      <StickyFooter screen="withdraw_review">
+        <Button onClick={onConfirm}>{t("wdr.cta", { amount: formatINR(amount) })}</Button>
+      </StickyFooter>
+    </div>
+  );
+}
+
+function DoneStep({ amount, drawn, limit }: { amount: number; drawn: number; limit: number }) {
+  const t = useT();
+  return (
+    <div key="done" className="enter flex flex-1 flex-col">
+      <div className="flex flex-col items-center gap-2 px-5 pt-8 text-center">
+        <span className="success-pop grid size-16 place-items-center rounded-full bg-safe-tint text-safe">
+          <BadgeCheck aria-hidden size={34} strokeWidth={1.75} />
+        </span>
+        <h1 className="mt-2 text-balance text-[24px] font-semibold">{t("wdd.title", { amount: formatINR(amount) })}</h1>
+        <p className="max-w-80 text-[15px] text-ink-muted">
+          {t("wdd.body", { bank: `${DEMO_BANK.name} ${DEMO_BANK.masked}` })}
+        </p>
+      </div>
+      <section className="mx-5 mt-6 rounded-2xl border border-border bg-card p-4">
+        <CushionBar used={drawn} limit={limit} />
+        <p className="mt-3 border-t border-border pt-3 text-[14px] text-ink-muted">{t("wdd.watch")}</p>
+      </section>
+      <StickyFooter screen="withdraw_done">
+        <ButtonLink href="/loan">{t("wdd.cta")}</ButtonLink>
+        <ButtonLink href="/" variant="ghost">
+          {t("wdd.home")}
+        </ButtonLink>
+      </StickyFooter>
+    </div>
+  );
+}
+
+function Empty({ title, body, cta, href }: { title: Key; body: Key; cta: Key; href: string }) {
+  const t = useT();
+  const router = useRouter();
+  return (
+    <>
+      <FlowBar onBack={() => router.back()} />
+      <main className="enter flex flex-1 flex-col items-center gap-3 px-6 pt-20 text-center">
+        <h1 className="text-[20px] font-semibold">{t(title)}</h1>
+        <p className="max-w-72 text-[15px] text-ink-muted">{t(body)}</p>
+        <ButtonLink href={href} className="mt-3">
+          {t(cta)}
+        </ButtonLink>
+      </main>
+    </>
+  );
 }

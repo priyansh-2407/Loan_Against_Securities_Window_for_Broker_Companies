@@ -4,13 +4,20 @@
  * so quick-pick chips never include the full available amount.
  */
 
+import { CONFIG, type Config } from "@/config/defaults";
+
 const CHIP_STEPS = [
   10_000, 25_000, 50_000, 1_00_000, 2_00_000, 5_00_000, 10_00_000, 25_00_000, 50_00_000,
 ];
 
-/** Up to 3 round amounts, each at most 85% of what's available, so no chip is "the full limit". */
-export function quickPicks(available: number): number[] {
-  return CHIP_STEPS.filter((v) => v <= available * 0.85).slice(-3);
+/**
+ * Up to 3 round amounts, each at most 85% of what's available, so no chip is "the full limit".
+ * Pass `safeMax` (see safeWithdrawMax) so no chip lands in the amber/red band either:
+ * a one-tap shortcut should never take you somewhere we'd then warn you about.
+ */
+export function quickPicks(available: number, safeMax = Infinity): number[] {
+  const cap = Math.min(available * 0.85, safeMax);
+  return CHIP_STEPS.filter((v) => v <= cap).slice(-3);
 }
 
 export type WithdrawError = "zero" | "over_available" | null;
@@ -19,4 +26,13 @@ export function validateWithdraw(amount: number, available: number): WithdrawErr
   if (!(amount > 0)) return "zero";
   if (amount > available) return "over_available";
   return null;
+}
+
+/**
+ * Largest withdrawal that still leaves the "safe" cushion (25% by default).
+ * Shown only when the user has typed more than this, as the one-tap fix: never as a target.
+ * Example: limit ₹2,00,000, already drawn ₹50,000 → ₹2,00,000 × 75% − ₹50,000 = ₹1,00,000.
+ */
+export function safeWithdrawMax(drawn: number, limit: number, cfg: Config = CONFIG): number {
+  return Math.max(0, Math.floor(limit * (1 - cfg.band.green) - drawn));
 }
