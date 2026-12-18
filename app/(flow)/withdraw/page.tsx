@@ -19,6 +19,8 @@ import { CONFIG } from "@/config/defaults";
 import { DEMO_BANK } from "@/lib/data/portfolio";
 import {
   callLimit,
+  canWithdraw,
+  pledgeMorePotential,
   cushion,
   cushionBand,
   eligibleLimit,
@@ -65,8 +67,8 @@ function Withdraw() {
   if (loan.pledgedIds.length === 0 || limit <= 0) {
     return <Empty title="wd.none.title" body="wd.none.body" cta="wd.none.cta" href="/eligibility" />;
   }
-  if (available <= 0 && phase === "amount") {
-    return <Empty title="wd.full.title" body="wd.full.body" cta="wd.full.cta" href="/loan" />;
+  if (!canWithdraw(available) && phase === "amount") {
+    return <LimitUsed limit={limit} drawn={drawnBefore} callLim={callLim} available={available} />;
   }
 
   const back = () => (phase === "review" ? setPhase("amount") : router.back());
@@ -161,7 +163,7 @@ function AmountStep({
               autoComplete="off"
               enterKeyHint="done"
               placeholder="0"
-              aria-invalid={error === "over_available"}
+              aria-invalid={error === "over_available" || error === "below_min"}
               aria-describedby="wd-error"
               value={amount ? amount.toLocaleString("en-IN") : ""}
               onChange={(e) => setAmount(Number(e.target.value.replace(/\D/g, "").slice(0, MAX_DIGITS)) || 0)}
@@ -170,9 +172,11 @@ function AmountStep({
           </span>
         </label>
         {drawn > 0 && <p className="-mt-2 text-[14px] text-ink-muted">{t("wd.already", { amount: formatINR(drawn) })}</p>}
-        {error === "over_available" && (
+        {(error === "over_available" || error === "below_min") && (
           <p id="wd-error" role="alert" className="-mt-2 text-[14px] font-medium text-risk">
-            {t("wd.over", { amount: formatINR(available) })}
+            {error === "over_available"
+              ? t("wd.over", { amount: formatINR(available) })
+              : t("wd.min", { amount: formatINR(CONFIG.minWithdraw) })}
           </p>
         )}
 
@@ -321,6 +325,53 @@ function DoneStep({ amount, drawn, callLim }: { amount: number; drawn: number; c
         </ButtonLink>
       </StickyFooter>
     </div>
+  );
+}
+
+/**
+ * Limit used up (less than the minimum left). Explains, in ₹, why the higher margin-call
+ * level isn't more money to borrow, and offers the two ways to free up room.
+ */
+function LimitUsed({ limit, drawn, callLim, available }: { limit: number; drawn: number; callLim: number; available: number }) {
+  const t = useT();
+  const router = useRouter();
+  const holdings = useApp((s) => s.holdings);
+  const pledgedIds = useApp((s) => s.loan.pledgedIds);
+  const more = pledgeMorePotential(holdings, pledgedIds);
+  return (
+    <>
+      <FlowBar onBack={() => router.back()} />
+      <main className="enter flex flex-1 flex-col gap-4 px-5 pt-6">
+        <h1 className="text-balance text-[22px] font-semibold leading-tight">{t("wd.full.title")}</h1>
+        <dl className="tabular divide-y divide-border rounded-2xl border border-border bg-card px-4 text-[15px]">
+          {(
+            [
+              // Floored like "available", so the three rows always add up.
+              ["wd.full.limit", Math.floor(limit)],
+              ["wd.full.used", drawn],
+              ["wd.full.left", available],
+            ] as const
+          ).map(([k, v]) => (
+            <div key={k} className="flex items-baseline justify-between gap-3 py-3">
+              <dt className="text-ink-muted">{t(k)}</dt>
+              <dd className="font-semibold">{formatINR(Math.max(0, v))}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="text-[15px] leading-snug">{t("wd.full.buffer", { call: formatINR(callLim), limit: formatINR(limit) })}</p>
+        <p className="text-[15px] leading-snug text-ink-muted">
+          {more.ids.length > 0
+            ? t("wd.full.how", { adds: formatINR(more.adds) })
+            : t("wd.full.howRepay")}
+        </p>
+        <div className="mt-2 flex flex-col gap-2.5">
+          {more.ids.length > 0 && <ButtonLink href="/pledge">{t("wd.full.pledge", { adds: formatINRShort(more.adds) })}</ButtonLink>}
+          <ButtonLink href="/loan" variant={more.ids.length > 0 ? "secondary" : "primary"}>
+            {t("wd.full.cta")}
+          </ButtonLink>
+        </div>
+      </main>
+    </>
   );
 }
 

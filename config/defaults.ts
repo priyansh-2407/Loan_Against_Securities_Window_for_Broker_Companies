@@ -58,6 +58,8 @@ export const CONFIG = {
   annualRate: 0.105,
   /** One-time processing fee in ₹. */
   processingFee: 999,
+  /** Smallest withdrawal (demo assumption; real lenders set their own minimum). */
+  minWithdraw: 1_000,
   /** Withdraw-screen cushion bar colours (F4). */
   band: { green: 0.25, amber: 0.1 },
   /** Dashboard alert tiers (F5). */

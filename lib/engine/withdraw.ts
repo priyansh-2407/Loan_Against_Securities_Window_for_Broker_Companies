@@ -20,12 +20,18 @@ export function quickPicks(available: number, safeMax = Infinity): number[] {
   return CHIP_STEPS.filter((v) => v <= cap).slice(-3);
 }
 
-export type WithdrawError = "zero" | "over_available" | null;
+export type WithdrawError = "zero" | "below_min" | "over_available" | null;
 
-export function validateWithdraw(amount: number, available: number): WithdrawError {
+export function validateWithdraw(amount: number, available: number, cfg: Config = CONFIG): WithdrawError {
   if (!(amount > 0)) return "zero";
   if (amount > available) return "over_available";
+  if (amount < cfg.minWithdraw) return "below_min";
   return null;
+}
+
+/** Can anything be withdrawn at all? Less than the minimum left counts as "limit used up". */
+export function canWithdraw(available: number, cfg: Config = CONFIG): boolean {
+  return available >= cfg.minWithdraw;
 }
 
 /**

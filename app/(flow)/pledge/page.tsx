@@ -55,11 +55,17 @@ function Pledge() {
   const existing = loan.pledgedIds.filter((id) => eligible.some((h) => h.id === id));
   // Suggested reserve is computed once, when the flow opens.
   const [reserve] = useState(() => (existing.length ? [] : suggestReserve(holdings)));
+  // Adding to an existing pledge ("Pledge more"): start with everything eligible ticked, since
+  // adding is why you're here. While money is owed, already-pledged holdings are locked: releasing
+  // them could put the loan straight into a margin call (and a real lender handles releases separately).
+  const adding = existing.length > 0;
+  const locked = adding && loan.drawn > 0 ? existing : [];
   const [selected, setSelected] = useState<string[]>(() =>
-    existing.length ? existing : eligible.filter((h) => !reserve.includes(h.id)).map((h) => h.id),
+    adding ? eligible.map((h) => h.id) : eligible.filter((h) => !reserve.includes(h.id)).map((h) => h.id),
   );
   const [order, setOrder] = useState<string[]>(() => loan.sellOrder.filter((id) => existing.includes(id)));
-  const [customised, setCustomised] = useState(false);
+  // When adding, the saved sell order is the user's: keep it, and add new holdings at the end.
+  const [customised, setCustomised] = useState(() => existing.length > 0 && loan.sellOrder.length > 0);
   const [phase, setPhase] = useState<Phase>("select");
 
   const started = useRef(false);
@@ -101,6 +107,8 @@ function Pledge() {
             setSelected={setSelected}
             reserve={reserve}
             limit={limit}
+            existing={existing}
+            locked={locked}
             coach={coach}
             onNext={toOrder}
           />
@@ -179,6 +187,8 @@ function SelectStep({
   setSelected,
   reserve,
   limit,
+  existing,
+  locked,
   coach,
   onNext,
 }: {
@@ -186,6 +196,10 @@ function SelectStep({
   setSelected: (ids: string[]) => void;
   reserve: string[];
   limit: number;
+  /** Holdings already pledged (non-empty means this is "pledge more"). */
+  existing: string[];
+  /** Pledged holdings that can't be unticked while money is owed. */
+  locked: string[];
   coach: boolean;
   onNext: () => void;
 }) {
@@ -197,49 +211,74 @@ function SelectStep({
   const reserveHoldings = holdings.filter((h) => reserveLeft.includes(h.id));
   const reserveAdds = eligibleLimit(holdings, reserveLeft);
 
-  const toggle = (id: string) =>
+  const adding = existing.length > 0;
+  const newOnes = selected.filter((id) => !existing.includes(id));
+  const addsToLimit = eligibleLimit(holdings, selected) - eligibleLimit(holdings, existing);
+  const allPledged = adding && eligible.every((h) => existing.includes(h.id));
+  // Adding mode needs at least one new holding; otherwise confirming would change nothing.
+  const canContinue = selected.length > 0 && (!adding || newOnes.length > 0);
+  const toggle = (id: string) => {
+    if (locked.includes(id)) return;
     setSelected(selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id]);
+  };
 
   return (
     <div key="select" className="enter flex flex-1 flex-col">
       <div className="flex flex-col gap-3 px-5 pt-2">
         <StepLabel n={1} />
-        <h1 className="text-[24px] font-semibold leading-tight">{t("pledge.select.title")}</h1>
+        <h1 className="text-[24px] font-semibold leading-tight">{t(adding ? "pledge.more.title" : "pledge.select.title")}</h1>
         <p className="flex items-start gap-2 text-[15px] text-ink-muted">
           <Lock aria-hidden size={16} className="mt-1 shrink-0" />
-          {t("pledge.select.body")}
+          {t(adding ? "pledge.more.body" : "pledge.select.body")}
         </p>
 
         <ul className="mt-1 flex flex-col gap-2.5">
           {eligible.map((h) => {
             const on = selected.includes(h.id);
+            const isLocked = locked.includes(h.id);
             return (
               <li key={h.id}>
                 <label
-                  className={`pressable flex min-h-16 cursor-pointer items-center gap-3 rounded-2xl border p-3 ${
-                    on ? "border-primary bg-primary-tint/50" : "border-border bg-card"
+                  className={`flex min-h-16 items-center gap-3 rounded-2xl border p-3 ${
+                    isLocked
+                      ? "border-border bg-surface-muted"
+                      : `pressable cursor-pointer ${on ? "border-primary bg-primary-tint/50" : "border-border bg-card"}`
                   }`}
                 >
-                  <input type="checkbox" checked={on} onChange={() => toggle(h.id)} className="peer sr-only" />
+                  <input
+                    type="checkbox"
+                    checked={on}
+                    disabled={isLocked}
+                    onChange={() => toggle(h.id)}
+                    className="peer sr-only"
+                  />
                   <span
                     aria-hidden
                     className={`grid size-6 shrink-0 place-items-center rounded-md border-2 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary ${
-                      on ? "border-primary bg-primary text-white" : "border-ink-muted/50 bg-card"
+                      isLocked
+                        ? "border-ink-muted/40 bg-ink-muted/40 text-white"
+                        : on
+                          ? "border-primary bg-primary text-white"
+                          : "border-ink-muted/50 bg-card"
                     }`}
                   >
-                    {on && <Check size={16} strokeWidth={3} />}
+                    {isLocked ? <Lock size={13} strokeWidth={2.5} /> : on && <Check size={16} strokeWidth={3} />}
                   </span>
                   <HoldingAvatar h={h} />
                   <span className="min-w-0 flex-1">
                     <span className="line-clamp-2 text-[15px] font-medium leading-snug">{name(h)}</span>
+                    {isLocked && (
+                      <span className="mt-0.5 block text-[13px] text-ink-muted">{t("pledge.more.locked")}</span>
+                    )}
                     {reserve.includes(h.id) && !on && (
                       <span className="mt-0.5 inline-flex items-center gap-1 rounded-full bg-safe-tint px-2 py-0.5 text-[12px] font-medium text-safe">
                         <PiggyBank aria-hidden size={13} /> {t("pledge.reserve.tag")}
                       </span>
                     )}
                   </span>
-                  <span className={`tabular shrink-0 text-[15px] font-medium ${on ? "text-ink" : "text-ink-muted"}`}>
-                    {t("pledge.select.adds", { amount: formatINR(eligibleAmount(h)) })}
+                  <span className={`tabular shrink-0 text-[15px] font-medium ${on && !isLocked ? "text-ink" : "text-ink-muted"}`}>
+                    {/* Locked rows already count toward the limit: show the amount without a "+". */}
+                    {isLocked ? formatINR(eligibleAmount(h)) : t("pledge.select.adds", { amount: formatINR(eligibleAmount(h)) })}
                   </span>
                 </label>
               </li>
@@ -266,9 +305,17 @@ function SelectStep({
           <span className="text-[15px] text-ink-muted">{t("pledge.select.limit")}</span>
           <span className="tabular text-[22px] font-semibold">{formatINR(limit)}</span>
         </div>
-        {selected.length === 0 && <p className="px-1 text-[14px] text-risk">{t("pledge.select.none")}</p>}
-        <CoachMark show={coach && selected.length > 0} label={t("coach.tapNext")}>
-          <Button disabled={selected.length === 0} onClick={onNext}>
+        {adding && addsToLimit > 0 && (
+          <p className="tabular -mt-1 px-1 text-right text-[14px] font-medium text-safe">
+            {t("pledge.more.adds", { amount: formatINR(addsToLimit) })}
+          </p>
+        )}
+        {!adding && selected.length === 0 && <p className="px-1 text-[14px] text-risk">{t("pledge.select.none")}</p>}
+        {adding && newOnes.length === 0 && (
+          <p className="px-1 text-[14px] text-ink-muted">{t(allPledged ? "pledge.more.allDone" : "pledge.more.noneNew")}</p>
+        )}
+        <CoachMark show={coach && canContinue} label={t("coach.tapNext")}>
+          <Button disabled={!canContinue} onClick={onNext}>
             {t("pledge.select.cta")}
           </Button>
         </CoachMark>

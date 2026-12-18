@@ -9,7 +9,7 @@ import {
   monthlyInterest,
   sweepPayout,
 } from "./interest";
-import { quickPicks, safeWithdrawMax, validateWithdraw } from "./withdraw";
+import { canWithdraw, quickPicks, safeWithdrawMax, validateWithdraw } from "./withdraw";
 
 describe("interest: drawn × 10.5% ÷ 365 per day", () => {
   it("₹1,00,000 → ₹28.77 a day", () => expect(dailyInterest(100000)).toBeCloseTo(28.77, 2));
@@ -103,6 +103,14 @@ describe("withdraw quick picks never offer the full amount", () => {
     expect(validateWithdraw(0, 1000)).toBe("zero");
     expect(validateWithdraw(1001, 1000)).toBe("over_available");
     expect(validateWithdraw(1000, 1000)).toBe(null);
+  });
+  it("minimum ₹1,000: ₹999 is too small; over-available wins when both apply", () => {
+    expect(validateWithdraw(999, 50000)).toBe("below_min");
+    expect(validateWithdraw(500, 194)).toBe("over_available");
+  });
+  it("₹194 left counts as limit used up; ₹1,000 left doesn't", () => {
+    expect(canWithdraw(194)).toBe(false);
+    expect(canWithdraw(1000)).toBe(true);
   });
 });
 
