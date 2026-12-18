@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { eligibleLimit } from "./eligibility";
 import { mk } from "./fixtures";
 import { cushion } from "./risk";
-import { costToCover, defaultSellOrder, planForcedSale } from "./sellOrder";
+import { costToCover, defaultSellOrder, planForcedSale, suggestReserve } from "./sellOrder";
 
 describe("planForcedSale: x = shortfall ÷ (price × (1 − LTV))", () => {
   it("equity fund: ₹20k shortfall at ₹100, LTV 50% → sell 400 units (₹40k); loan ₹30k = limit ₹30k", () => {
@@ -112,4 +112,42 @@ describe("defaultSellOrder: least volatile first", () => {
     expect(defaultSellOrder(hs, hs.map((h) => h.id))).toEqual(["liq", "nifty", "flexi", "rel", "reit"]));
 
   it("only pledged holdings", () => expect(defaultSellOrder(hs, ["rel", "liq"])).toEqual(["liq", "rel"]));
+});
+
+describe("suggestReserve: keep ~15% of the limit unpledged, highest LTV first", () => {
+  const eq = mk("eq", "equity_mf", 2000, 100); // eligible ₹1,00,000
+  const sh = mk("sh", "share", 40, 1500); //  eligible ₹30,000
+  const liq = mk("liq", "liquid_mf", 250, 100); // eligible ₹20,000 (80%)
+
+  it("total ₹1.5L; liquid fund alone adds ₹20k = 13.3% < 15% → also keep the share (₹30k); reserve ₹50k", () =>
+    expect(suggestReserve([eq, sh, liq])).toEqual(["liq", "sh"]));
+
+  it("a liquid fund worth ≥15% on its own is enough", () => {
+    const bigLiq = mk("liq", "liquid_mf", 500, 100); // ₹40k of ₹1.7L = 23.5%
+    expect(suggestReserve([eq, sh, bigLiq])).toEqual(["liq"]);
+  });
+
+  it("always leaves something to pledge", () =>
+    // liquid ₹20k of ₹1.2L = 16.7% ≥ 15% → reserve it; the equity fund is pledged.
+    expect(suggestReserve([liq, eq])).toEqual(["liq"]));
+
+  it("no token reserves: ₹50 of ₹20,050 can't fix anything, and ₹20k would be 99.8% → none", () => {
+    const tiny = mk("t", "equity_mf", 1, 100);
+    expect(suggestReserve([tiny, liq])).toEqual([]);
+  });
+
+  it("never reserves past 40%: skips a holding that's most of the limit", () => {
+    // eligible: big share ₹5L, eq fund ₹1L, tiny share ₹600 → total ₹6,00,600, target ₹90,090, cap ₹2,40,240
+    const big = mk("big", "share", 1000, 1000);
+    const tiny = mk("tiny", "share", 1, 1200);
+    // All LTV 50%: smallest first → tiny (₹600), then eq (₹1L, total ₹1,00,600 ≥ target), big never considered.
+    expect(suggestReserve([big, eq, tiny])).toEqual(["tiny", "eq"]);
+    // ₹10k fund is under the 15% target and the ₹5L share is over the cap → no good reserve exists.
+    expect(suggestReserve([big, mk("eq2", "equity_mf", 200, 100)])).toEqual([]);
+  });
+
+  it("one holding → no reserve", () => expect(suggestReserve([eq])).toEqual([]));
+
+  it("ignores ineligible holdings", () =>
+    expect(suggestReserve([eq, mk("f", "fno", 10, 100), mk("g", "commodity_etf", 10, 100)])).toEqual([]));
 });

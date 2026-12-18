@@ -21,7 +21,7 @@ import {
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/las/Button";
-import { FlowBar, HelpCallButton } from "@/components/las/Chrome";
+import { FlowBar, StickyFooter } from "@/components/las/Chrome";
 import { Hydrated } from "@/components/las/Providers";
 import { VideoSlot } from "@/components/las/VideoSlot";
 import { useT, type Key } from "@/lib/i18n";
@@ -66,16 +66,6 @@ export default function Onboarding() {
   );
 }
 
-/** Pins the primary action to the bottom, above the safe area, with the help button under it. */
-function Footer({ children, screen }: { children: React.ReactNode; screen: string }) {
-  return (
-    <div className="sticky bottom-0 mt-auto flex flex-col gap-2 bg-gradient-to-t from-bg from-70% to-bg/0 px-5 pb-[calc(12px+var(--safe-bottom))] pt-6">
-      {children}
-      <HelpCallButton screen={screen} />
-    </div>
-  );
-}
-
 function Intro({ onNext, onSkip }: { onNext: () => void; onSkip: () => void }) {
   const t = useT();
   const track = useApp((s) => s.track);
@@ -104,7 +94,7 @@ function Intro({ onNext, onSkip }: { onNext: () => void; onSkip: () => void }) {
           ))}
         </ul>
       </div>
-      <Footer screen="onboarding_intro">
+      <StickyFooter screen="onboarding_intro">
         <Button
           onClick={() => {
             track("tutorial_started");
@@ -122,7 +112,7 @@ function Intro({ onNext, onSkip }: { onNext: () => void; onSkip: () => void }) {
         >
           {t("ob.intro.skip")}
         </Button>
-      </Footer>
+      </StickyFooter>
     </div>
   );
 }
@@ -155,7 +145,7 @@ function Steps({ onNext }: { onNext: () => void }) {
           ))}
         </ol>
       </div>
-      <Footer screen="onboarding_steps">
+      <StickyFooter screen="onboarding_steps">
         <Button
           onClick={() => {
             finishTutorial("completed");
@@ -164,7 +154,7 @@ function Steps({ onNext }: { onNext: () => void }) {
         >
           {t("common.continue")}
         </Button>
-      </Footer>
+      </StickyFooter>
     </div>
   );
 }
@@ -247,7 +237,7 @@ function CheckQuestion() {
         )}
       </div>
 
-      <Footer screen="onboarding_check">
+      <StickyFooter screen="onboarding_check">
         {answer ? (
           <Button onClick={goToLimit}>{t("ob.check.cta")}</Button>
         ) : (
@@ -255,7 +245,7 @@ function CheckQuestion() {
             {t("ob.check.skip")}
           </Button>
         )}
-      </Footer>
+      </StickyFooter>
     </div>
   );
 }

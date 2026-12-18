@@ -14,7 +14,7 @@
  *   A liquid fund (LTV 80%) needs 20,000 ÷ (100 × 0.2) = 1,000 units → ₹1,00,000 sold.
  */
 import { CONFIG, type Config } from "@/config/defaults";
-import { eligibleLimit, isEligible, ltvFor } from "./eligibility";
+import { eligibleAmount, eligibleLimit, isEligible, ltvFor } from "./eligibility";
 import type { AssetKind, Holding } from "./types";
 
 /** Shares, ETFs, REIT and InvIT units sell in whole units; mutual funds to 3 decimals. */
@@ -131,4 +131,32 @@ export function defaultSellOrder(
     .map((h, i) => ({ h, i }))
     .sort((a, b) => rank(a.h) - rank(b.h) || a.i - b.i)
     .map(({ h }) => h.id);
+}
+
+/**
+ * Suggest holdings to keep UNPLEDGED as a reserve (F3).
+ * If markets fall, pledging the reserve fixes a shortfall without paying cash.
+ * Highest-LTV holdings make the best reserve: each ₹ pledged later adds the most limit.
+ * Picks holdings until the reserve could add at least `target` (15%) of the total limit,
+ * skips any holding that would push the reserve past `cap` (40%) so we never sit on most of
+ * the portfolio, and always leaves at least one holding to pledge.
+ * If no reserve can reach the target, suggests none: a token reserve wouldn't fix a real shortfall.
+ */
+export function suggestReserve(holdings: Holding[], target = 0.15, cfg: Config = CONFIG, cap = 0.4): string[] {
+  const eligible = holdings.filter((h) => isEligible(h, cfg));
+  if (eligible.length < 2) return [];
+  const total = eligible.reduce((a, h) => a + eligibleAmount(h, cfg), 0);
+  const ranked = [...eligible].sort(
+    (a, b) => ltvFor(b.kind, cfg) - ltvFor(a.kind, cfg) || eligibleAmount(a, cfg) - eligibleAmount(b, cfg),
+  );
+  const reserve: string[] = [];
+  let reserved = 0;
+  for (const h of ranked) {
+    if (reserved >= total * target || reserve.length === eligible.length - 1) break;
+    const adds = eligibleAmount(h, cfg);
+    if (reserved + adds > total * cap) continue;
+    reserve.push(h.id);
+    reserved += adds;
+  }
+  return reserved >= total * target ? reserve : [];
 }

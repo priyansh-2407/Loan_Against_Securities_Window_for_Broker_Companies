@@ -43,9 +43,16 @@ export interface RvbResult {
   cheaper: "borrow" | "redeem";
 }
 
-/** Exit load and tax don't depend on the period: you pay them the day you redeem. */
-function upfrontRedeemCosts(input: RvbInput, cfg: Config) {
-  const { amount, holding: h, today } = input;
+/**
+ * Cost of selling `amount` worth of a holding today: exit load (if inside the lock period)
+ * plus a capital-gains tax ESTIMATE. Used by redeem-vs-borrow and by the sell-order hints.
+ */
+export function redeemCosts(
+  h: Holding,
+  amount: number,
+  today: string,
+  cfg: Config = CONFIG,
+): { exitLoad: number; tax: number } {
   const heldDays = daysBetween(h.buyDate, today);
   const exitLoad = h.kind === "equity_mf" && heldDays < cfg.exitLoad.days ? amount * cfg.exitLoad.pct : 0;
   const gainShare = h.price > 0 ? Math.max(0, 1 - h.avgCost / h.price) : 0;
@@ -59,7 +66,7 @@ function upfrontRedeemCosts(input: RvbInput, cfg: Config) {
   } else {
     tax = gains * cfg.tax.debtSlab;
   }
-  return { exitLoad, tax };
+  return { exitLoad: round2(exitLoad), tax: round2(tax) };
 }
 
 function growth(amount: number, yearly: number, months: number): number {
@@ -85,7 +92,7 @@ export function redeemVsBorrow(input: RvbInput, cfg: Config = CONFIG): RvbResult
   const { amount, months, holding } = input;
   const yearly = input.expectedReturn ?? cfg.expectedReturn[holding.kind];
   const fee = input.feeAlreadyPaid ? 0 : cfg.processingFee;
-  const { exitLoad, tax } = upfrontRedeemCosts(input, cfg);
+  const { exitLoad, tax } = redeemCosts(holding, amount, input.today, cfg);
   const certain = exitLoad + tax;
   const growthForgone = growth(amount, yearly, months);
   const interest = (amount * cfg.annualRate * months) / 12;

@@ -7,7 +7,8 @@
 export function CoachMark({ show, label, children }: { show: boolean; label: string; children: React.ReactNode }) {
   if (!show) return <>{children}</>;
   return (
-    <div className="relative">
+    // Top margin reserves room for the bubble so it never covers content above the button.
+    <div className="relative mt-11">
       <div
         role="status"
         className="coach-bubble pointer-events-none absolute bottom-full left-1/2 mb-3 -translate-x-1/2 whitespace-nowrap rounded-lg bg-ink px-3 py-1.5 text-[14px] font-medium text-white shadow-[var(--shadow-float)]"

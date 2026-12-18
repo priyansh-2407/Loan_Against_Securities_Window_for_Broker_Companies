@@ -88,6 +88,17 @@ export function FlowBar({
   );
 }
 
+/** Primary action pinned to the bottom above the safe area, with the help-call button under it. */
+export function StickyFooter({ children, screen }: { children: React.ReactNode; screen: string }) {
+  return (
+    // Solid background (content never shows through the action area) with a short fade above it.
+    <div className="sticky bottom-0 mt-auto flex flex-col gap-2 bg-bg px-5 pb-[calc(12px+var(--safe-bottom))] pt-3 before:pointer-events-none before:absolute before:inset-x-0 before:-top-6 before:h-6 before:bg-gradient-to-t before:from-bg before:to-bg/0">
+      {children}
+      <HelpCallButton screen={screen} />
+    </div>
+  );
+}
+
 export function Disclaimer() {
   const t = useT();
   return <p className="px-5 py-4 text-center text-[13px] text-ink-muted">{t("footer.prototype")}</p>;

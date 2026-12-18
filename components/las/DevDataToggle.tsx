@@ -24,7 +24,7 @@ function Toggle() {
 
   return (
     <div
-      style={{ font: "12px system-ui", bottom: "calc(72px + env(safe-area-inset-bottom, 0px))" }}
+      style={{ font: "12px system-ui", top: "calc(60px + env(safe-area-inset-top, 0px))" }}
       className="fixed left-1/2 z-50 flex -translate-x-1/2 gap-0.5 rounded-full bg-neutral-200 p-0.5 shadow"
     >
       {MODES.map((m) => (

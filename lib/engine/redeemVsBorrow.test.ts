@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { mk } from "./fixtures";
-import { redeemVsBorrow } from "./redeemVsBorrow";
+import { redeemCosts, redeemVsBorrow } from "./redeemVsBorrow";
 
 // Equity fund bought 18 Apr 2026 at ₹85, now ₹100 (15% gain), today 18 Dec 2026 (244 days held).
 const fund = mk("f", "equity_mf", 5000, 100, { avgCost: 85, buyDate: "2026-04-18" });
@@ -61,4 +61,9 @@ describe("redeem vs borrow edge cases", () => {
     expect(r.cheaper).toBe("redeem");
     expect(r.breakevenWithGrowthMonths).toBeLessThan(36);
   });
+});
+
+describe("redeemCosts (sell-order hints)", () => {
+  it("selling ₹20,000 of the 8-month-old fund: exit load ₹200, tax ₹600 (15% gain × 20%)", () =>
+    expect(redeemCosts(fund, 20000, "2026-12-18")).toEqual({ exitLoad: 200, tax: 600 }));
 });

@@ -1,0 +1,504 @@
+"use client";
+/**
+ * F3 Pledge flow: select → sell order → review → OTP → success.
+ * - Selective pledging with a suggested reserve (fix a future shortfall without cash).
+ * - Sell order chosen up front, with the cost of each sale shown (research: 53% fear losing investments).
+ * - Every number on the review screen before the OTP (trust = "not hiding any numbers").
+ * - Coach marks on the first pass (low phone confidence).
+ */
+import { BadgeCheck, Check, CircleCheck, Lock, PiggyBank } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { Button } from "@/components/las/Button";
+import { CoachMark } from "@/components/las/CoachMark";
+import { FlowBar, StickyFooter } from "@/components/las/Chrome";
+import { HoldingAvatar, useHoldingName } from "@/components/las/Holding";
+import { Hydrated } from "@/components/las/Providers";
+import { SellOrderList } from "@/components/las/SellOrderList";
+import { CONFIG } from "@/config/defaults";
+import {
+  defaultSellOrder,
+  eligibleAmount,
+  eligibleLimit,
+  formatINR,
+  formatPct,
+  isEligible,
+  pledgedValue,
+  suggestReserve,
+} from "@/lib/engine";
+import { useT } from "@/lib/i18n";
+import { useApp } from "@/lib/state/store";
+
+type Phase = "select" | "order" | "review" | "otp" | "done";
+const STEP_OF: Record<Phase, number> = { select: 1, order: 2, review: 3, otp: 4, done: 4 };
+
+export default function PledgePage() {
+  return (
+    <Hydrated>
+      <Pledge />
+    </Hydrated>
+  );
+}
+
+function Pledge() {
+  const t = useT();
+  const router = useRouter();
+  const holdings = useApp((s) => s.holdings);
+  const loan = useApp((s) => s.loan);
+  const coachMarksDone = useApp((s) => s.coachMarksDone);
+  const track = useApp((s) => s.track);
+  const pledge = useApp((s) => s.pledge);
+
+  const eligible = holdings.filter((h) => isEligible(h));
+  // Only pledges for holdings that still exist (and are eligible) count.
+  const existing = loan.pledgedIds.filter((id) => eligible.some((h) => h.id === id));
+  // Suggested reserve is computed once, when the flow opens.
+  const [reserve] = useState(() => (existing.length ? [] : suggestReserve(holdings)));
+  const [selected, setSelected] = useState<string[]>(() =>
+    existing.length ? existing : eligible.filter((h) => !reserve.includes(h.id)).map((h) => h.id),
+  );
+  const [order, setOrder] = useState<string[]>(() => loan.sellOrder.filter((id) => existing.includes(id)));
+  const [customised, setCustomised] = useState(false);
+  const [phase, setPhase] = useState<Phase>("select");
+
+  const started = useRef(false);
+  useEffect(() => {
+    if (!started.current) {
+      started.current = true;
+      track("pledge_started", { reserveSuggested: reserve.length });
+    }
+  }, [track, reserve.length]);
+
+  const limit = eligibleLimit(holdings, selected);
+  const coach = !coachMarksDone;
+
+  const toOrder = () => {
+    // Keep the user's order for holdings still selected; place newly selected ones by the default rule.
+    const def = defaultSellOrder(holdings, selected);
+    setOrder(customised ? [...order.filter((id) => selected.includes(id)), ...def.filter((id) => !order.includes(id))] : def);
+    setPhase("order");
+  };
+
+  const back = () => {
+    const prev: Partial<Record<Phase, Phase>> = { order: "select", review: "order", otp: "review" };
+    if (phase === "done") router.push("/loan");
+    else if (prev[phase]) setPhase(prev[phase]!);
+    else router.back();
+  };
+
+  return (
+    <>
+      <FlowBar
+        onBack={back}
+        progress={phase === "done" ? 1 : STEP_OF[phase] / 4}
+        progressLabel={t("pledge.step", { n: STEP_OF[phase] })}
+      />
+      <main className="flex flex-1 flex-col">
+        {phase === "select" && (
+          <SelectStep
+            selected={selected}
+            setSelected={setSelected}
+            reserve={reserve}
+            limit={limit}
+            coach={coach}
+            onNext={toOrder}
+          />
+        )}
+        {phase === "order" && (
+          <div key="order" className="enter flex flex-1 flex-col">
+            <div className="flex flex-col gap-3 px-5 pt-2">
+              <StepLabel n={2} />
+              <h1 className="text-balance text-[22px] font-semibold leading-tight">{t("pledge.order.title")}</h1>
+              <p className="text-[15px] text-ink-muted">{t("pledge.order.body")}</p>
+              {order.length > 1 && <p className="text-[14px] text-ink-muted">{t("pledge.order.hint")}</p>}
+              <SellOrderList
+                holdings={holdings}
+                order={order}
+                onChange={(o) => {
+                  setOrder(o);
+                  setCustomised(true);
+                }}
+              />
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-[13px] text-ink-muted">{t("pledge.order.later")}</p>
+                {customised && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOrder(defaultSellOrder(holdings, selected));
+                      setCustomised(false);
+                    }}
+                    className="pressable min-h-11 shrink-0 rounded-full px-3 text-[14px] font-medium text-primary active:bg-primary-tint"
+                  >
+                    {t("pledge.order.reset")}
+                  </button>
+                )}
+              </div>
+            </div>
+            <StickyFooter screen="pledge_order">
+              <CoachMark show={coach} label={t("coach.tapNext")}>
+                <Button
+                  onClick={() => {
+                    track("sell_order_set", { customised });
+                    setPhase("review");
+                  }}
+                >
+                  {t("pledge.order.cta")}
+                </Button>
+              </CoachMark>
+            </StickyFooter>
+          </div>
+        )}
+        {phase === "review" && (
+          <ReviewStep selected={selected} order={order} limit={limit} coach={coach} onNext={() => setPhase("otp")} />
+        )}
+        {phase === "otp" && (
+          <OtpStep
+            coach={coach}
+            onConfirm={() => {
+              pledge(selected, order, limit);
+              track("otp_confirmed", { limit: Math.round(limit), pledged: selected.length });
+              setPhase("done");
+            }}
+          />
+        )}
+        {phase === "done" && <DoneStep selected={selected} limit={limit} />}
+      </main>
+    </>
+  );
+}
+
+function StepLabel({ n }: { n: number }) {
+  const t = useT();
+  return <p className="text-[14px] font-medium text-primary">{t("pledge.step", { n })}</p>;
+}
+
+function SelectStep({
+  selected,
+  setSelected,
+  reserve,
+  limit,
+  coach,
+  onNext,
+}: {
+  selected: string[];
+  setSelected: (ids: string[]) => void;
+  reserve: string[];
+  limit: number;
+  coach: boolean;
+  onNext: () => void;
+}) {
+  const t = useT();
+  const name = useHoldingName();
+  const holdings = useApp((s) => s.holdings);
+  const eligible = holdings.filter((h) => isEligible(h));
+  const reserveLeft = reserve.filter((id) => !selected.includes(id));
+  const reserveHoldings = holdings.filter((h) => reserveLeft.includes(h.id));
+  const reserveAdds = eligibleLimit(holdings, reserveLeft);
+
+  const toggle = (id: string) =>
+    setSelected(selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id]);
+
+  return (
+    <div key="select" className="enter flex flex-1 flex-col">
+      <div className="flex flex-col gap-3 px-5 pt-2">
+        <StepLabel n={1} />
+        <h1 className="text-[24px] font-semibold leading-tight">{t("pledge.select.title")}</h1>
+        <p className="flex items-start gap-2 text-[15px] text-ink-muted">
+          <Lock aria-hidden size={16} className="mt-1 shrink-0" />
+          {t("pledge.select.body")}
+        </p>
+
+        <ul className="mt-1 flex flex-col gap-2.5">
+          {eligible.map((h) => {
+            const on = selected.includes(h.id);
+            return (
+              <li key={h.id}>
+                <label
+                  className={`pressable flex min-h-16 cursor-pointer items-center gap-3 rounded-2xl border p-3 ${
+                    on ? "border-primary bg-primary-tint/50" : "border-border bg-card"
+                  }`}
+                >
+                  <input type="checkbox" checked={on} onChange={() => toggle(h.id)} className="peer sr-only" />
+                  <span
+                    aria-hidden
+                    className={`grid size-6 shrink-0 place-items-center rounded-md border-2 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary ${
+                      on ? "border-primary bg-primary text-white" : "border-ink-muted/50 bg-card"
+                    }`}
+                  >
+                    {on && <Check size={16} strokeWidth={3} />}
+                  </span>
+                  <HoldingAvatar h={h} />
+                  <span className="min-w-0 flex-1">
+                    <span className="line-clamp-2 text-[15px] font-medium leading-snug">{name(h)}</span>
+                    {reserve.includes(h.id) && !on && (
+                      <span className="mt-0.5 inline-flex items-center gap-1 rounded-full bg-safe-tint px-2 py-0.5 text-[12px] font-medium text-safe">
+                        <PiggyBank aria-hidden size={13} /> {t("pledge.reserve.tag")}
+                      </span>
+                    )}
+                  </span>
+                  <span className={`tabular shrink-0 text-[15px] font-medium ${on ? "text-ink" : "text-ink-muted"}`}>
+                    {t("pledge.select.adds", { amount: formatINR(eligibleAmount(h)) })}
+                  </span>
+                </label>
+              </li>
+            );
+          })}
+        </ul>
+
+        {reserveHoldings.length > 0 && (
+          <section className="flex gap-3 rounded-2xl bg-safe-tint p-4">
+            <PiggyBank aria-hidden size={22} strokeWidth={1.75} className="mt-0.5 shrink-0 text-safe" />
+            <div>
+              <p className="text-[15px] font-semibold">{t("pledge.reserve.title")}</p>
+              <p className="text-[14px] text-ink">
+                {t("pledge.reserve.body", { names: reserveHoldings.map((h) => name(h)).join(", ") })}{" "}
+                <span className="tabular">{t("pledge.reserve.amount", { amount: formatINR(reserveAdds) })}</span>
+              </p>
+            </div>
+          </section>
+        )}
+      </div>
+
+      <StickyFooter screen="pledge_select">
+        <div className="flex items-baseline justify-between px-1">
+          <span className="text-[15px] text-ink-muted">{t("pledge.select.limit")}</span>
+          <span className="tabular text-[22px] font-semibold">{formatINR(limit)}</span>
+        </div>
+        {selected.length === 0 && <p className="px-1 text-[14px] text-risk">{t("pledge.select.none")}</p>}
+        <CoachMark show={coach && selected.length > 0} label={t("coach.tapNext")}>
+          <Button disabled={selected.length === 0} onClick={onNext}>
+            {t("pledge.select.cta")}
+          </Button>
+        </CoachMark>
+      </StickyFooter>
+    </div>
+  );
+}
+
+function ReviewStep({
+  selected,
+  order,
+  limit,
+  coach,
+  onNext,
+}: {
+  selected: string[];
+  order: string[];
+  limit: number;
+  coach: boolean;
+  onNext: () => void;
+}) {
+  const t = useT();
+  const name = useHoldingName();
+  const holdings = useApp((s) => s.holdings);
+  const value = pledgedValue(holdings, selected);
+  const rows: [string, string][] = [
+    [
+      t("pledge.review.pledging"),
+      selected.length === 1
+        ? t("pledge.review.holding", { value: formatINR(value) })
+        : t("pledge.review.holdings", { n: selected.length, value: formatINR(value) }),
+    ],
+    [t("pledge.review.today"), formatINR(0)],
+    [t("pledge.review.rate"), t("pledge.review.rateValue", { rate: formatPct(CONFIG.annualRate, 1) })],
+    [t("pledge.review.fee"), t("pledge.review.feeValue", { fee: formatINR(CONFIG.processingFee) })],
+    [t("pledge.review.cure"), t("pledge.review.cureValue")],
+    [t("pledge.review.lender"), t("pledge.review.lenderValue")],
+  ];
+
+  return (
+    <div key="review" className="enter flex flex-1 flex-col">
+      <div className="flex flex-col gap-4 px-5 pt-2">
+        <StepLabel n={3} />
+        <h1 className="text-[24px] font-semibold leading-tight">{t("pledge.review.title")}</h1>
+        <section className="rounded-2xl border border-border bg-card p-5 text-center">
+          <p className="text-[15px] text-ink-muted">{t("pledge.review.limit")}</p>
+          <p className="tabular text-[36px] font-semibold leading-tight tracking-tight">{formatINR(limit)}</p>
+        </section>
+        <dl className="divide-y divide-border rounded-2xl border border-border bg-card">
+          {rows.map(([k, v]) => (
+            <div key={k} className="flex items-start justify-between gap-4 px-4 py-3">
+              <dt className="shrink-0 text-[15px] text-ink-muted">{k}</dt>
+              <dd className="tabular text-right text-[15px] font-medium">{v}</dd>
+            </div>
+          ))}
+        </dl>
+        <section>
+          <h2 className="mb-2 text-[15px] font-semibold">{t("pledge.review.order")}</h2>
+          <ol className="flex flex-col gap-1.5">
+            {order.map((id, i) => {
+              const h = holdings.find((x) => x.id === id);
+              return h ? (
+                <li key={id} className="flex items-center gap-2.5 text-[15px]">
+                  <span className="tabular grid size-6 shrink-0 place-items-center rounded-full bg-primary-tint text-[13px] font-semibold text-primary">
+                    {i + 1}
+                  </span>
+                  <span className="min-w-0 truncate">{name(h)}</span>
+                </li>
+              ) : null;
+            })}
+          </ol>
+        </section>
+      </div>
+      <StickyFooter screen="pledge_review">
+        <CoachMark show={coach} label={t("coach.tapNext")}>
+          <Button onClick={onNext}>{t("pledge.review.cta")}</Button>
+        </CoachMark>
+      </StickyFooter>
+    </div>
+  );
+}
+
+function OtpStep({ coach, onConfirm }: { coach: boolean; onConfirm: () => void }) {
+  const t = useT();
+  const [code, setCode] = useState("");
+  const [wrong, setWrong] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const demo = CONFIG.demoOtp;
+
+  const submit = () => {
+    if (code === demo) onConfirm();
+    else setWrong(true);
+  };
+
+  return (
+    <div key="otp" className="enter flex flex-1 flex-col">
+      <form
+        className="flex flex-1 flex-col"
+        onSubmit={(e) => {
+          e.preventDefault();
+          submit();
+        }}
+      >
+        <div className="flex flex-col gap-3 px-5 pt-2">
+          <StepLabel n={4} />
+          <h1 className="text-[24px] font-semibold leading-tight">{t("pledge.otp.title")}</h1>
+          <p className="text-[15px] text-ink-muted">{t("pledge.otp.body")}</p>
+
+          {/* Six boxes drawn over one real input, so paste, autofill and the numeric keypad all just work. */}
+          <label htmlFor="otp" className="sr-only">
+            {t("pledge.otp.label")}
+          </label>
+          <div className="relative mt-2" onClick={() => inputRef.current?.focus()}>
+            <input
+              ref={inputRef}
+              id="otp"
+              value={code}
+              onChange={(e) => {
+                setCode(e.target.value.replace(/\D/g, "").slice(0, 6));
+                setWrong(false);
+              }}
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              enterKeyHint="done"
+              maxLength={6}
+              autoFocus
+              onFocus={() => setFocused(true)}
+              onBlur={() => setFocused(false)}
+              aria-invalid={wrong}
+              aria-describedby={wrong ? "otp-err" : undefined}
+              className="absolute inset-0 z-10 h-full w-full opacity-0"
+            />
+            <div aria-hidden className="grid grid-cols-6 gap-2">
+              {Array.from({ length: 6 }, (_, i) => {
+                const active = focused && i === Math.min(code.length, 5);
+                return (
+                  <div
+                    key={i}
+                    className={`tabular grid h-14 place-items-center rounded-xl border-2 bg-card text-[22px] font-semibold ${
+                      wrong
+                        ? "border-risk"
+                        : active
+                          ? "border-primary"
+                          : code[i]
+                            ? "border-ink/30"
+                            : "border-border"
+                    }`}
+                  >
+                    {code[i] ?? ""}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+          {wrong && (
+            <p id="otp-err" role="alert" className="text-[14px] text-risk">
+              {t("pledge.otp.wrong")}
+            </p>
+          )}
+
+          <div className="mt-2 flex items-center justify-between gap-3 rounded-xl border border-dashed border-border bg-bg p-3">
+            <span className="tabular text-[15px]">{t("pledge.otp.demo", { otp: demo })}</span>
+            <button
+              type="button"
+              onClick={() => {
+                setCode(demo);
+                setWrong(false);
+              }}
+              className="pressable min-h-11 rounded-full px-3 text-[15px] font-medium text-primary active:bg-primary-tint"
+            >
+              {t("pledge.otp.fill")}
+            </button>
+          </div>
+        </div>
+        <StickyFooter screen="pledge_otp">
+          <CoachMark show={coach && code.length === 6} label={t("coach.tapNext")}>
+            <Button type="submit" disabled={code.length !== 6}>
+              {t("pledge.otp.cta")}
+            </Button>
+          </CoachMark>
+        </StickyFooter>
+      </form>
+    </div>
+  );
+}
+
+function DoneStep({ selected, limit }: { selected: string[]; limit: number }) {
+  const t = useT();
+  const name = useHoldingName();
+  const router = useRouter();
+  const holdings = useApp((s) => s.holdings);
+  const track = useApp((s) => s.track);
+
+  return (
+    <div key="done" className="enter flex flex-1 flex-col">
+      <div className="flex flex-col items-center gap-2 px-5 pt-8 text-center">
+        <span className="success-pop grid size-16 place-items-center rounded-full bg-safe-tint text-safe">
+          <BadgeCheck aria-hidden size={34} strokeWidth={1.75} />
+        </span>
+        <h1 className="mt-2 text-[24px] font-semibold">{t("pledge.done.title")}</h1>
+        <p className="text-[15px] text-ink-muted">{t("pledge.done.limit")}</p>
+        <p className="tabular text-[40px] font-semibold leading-tight tracking-tight">{formatINR(limit)}</p>
+        <p className="max-w-80 text-[15px] text-ink-muted">{t("pledge.done.body")}</p>
+      </div>
+      <section className="mx-5 mt-6 rounded-2xl border border-border bg-card p-4">
+        <h2 className="text-[14px] font-medium text-ink-muted">{t("pledge.done.pledged")}</h2>
+        <ul className="mt-2 flex flex-col gap-2">
+          {holdings
+            .filter((h) => selected.includes(h.id))
+            .map((h) => (
+              <li key={h.id} className="flex items-center gap-2.5 text-[15px]">
+                <CircleCheck aria-hidden size={18} className="shrink-0 text-safe" />
+                <span className="min-w-0 truncate">{name(h)}</span>
+              </li>
+            ))}
+        </ul>
+      </section>
+      <StickyFooter screen="pledge_done">
+        <Button
+          onClick={() => {
+            track("withdraw_started", { from: "pledge_done" });
+            router.push("/withdraw");
+          }}
+        >
+          {t("pledge.done.cta")}
+        </Button>
+        <Button variant="ghost" onClick={() => router.push("/loan")}>
+          {t("pledge.done.later")}
+        </Button>
+      </StickyFooter>
+    </div>
+  );
+}

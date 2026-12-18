@@ -50,6 +50,8 @@ interface State {
   answerCheck: (answer: CheckAnswer) => void;
   setCoachMarksDone: () => void;
   setUnits: (id: string, units: number) => void;
+  /** Confirm a pledge (after OTP): records which holdings are pledged and the sell order. */
+  pledge: (pledgedIds: string[], sellOrder: string[], limit: number) => void;
   track: (name: EventName, props?: AnalyticsEvent["props"]) => void;
   /** Clears the demo but keeps past analytics events (new session). */
   resetDemo: () => void;
@@ -105,6 +107,19 @@ export const useApp = create<State>()(
       setUnits: (id, units) =>
         set((s) => ({
           holdings: s.holdings.map((h) => (h.id === id ? { ...h, units: Math.max(0, units) } : h)),
+        })),
+      pledge: (pledgedIds, sellOrder, limit) =>
+        set((s) => ({
+          coachMarksDone: true,
+          loan: {
+            ...s.loan,
+            pledgedIds,
+            sellOrder,
+            ledger: [
+              ...s.loan.ledger,
+              { id: `p${s.loan.ledger.length + 1}`, date: s.clock, type: "pledge", amount: limit },
+            ],
+          },
         })),
       track: (name, props) =>
         set((s) => ({ events: [...s.events, { name, props, session: s.session, ts: Date.now() }].slice(-2000) })),
