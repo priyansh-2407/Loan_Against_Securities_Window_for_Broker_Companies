@@ -6,7 +6,7 @@
  * Example: ₹1,00,000 drawn on 10 Jan → debit on 1 Feb for 22 days = 22 × ₹28.77 = ₹632.88.
  */
 import { CONFIG, type Config } from "@/config/defaults";
-import { eligibleLimit, isEligible } from "./eligibility";
+import { callLimit, eligibleLimit, isEligible } from "./eligibility";
 import { accrue, type BalancePoint } from "./interest";
 import { round2 } from "./money";
 import type { Holding } from "./types";
@@ -56,23 +56,28 @@ export function interestDue(ledger: readonly LedgerEntry[], since: string, debit
 
 /**
  * Smallest repayment that brings the cushion back to `target` (25% "safe" by default).
- * Cushion = 1 − drawn ÷ limit, so drawn must fall to limit × (1 − target).
- * Example: limit ₹2,00,000, drawn ₹1,80,000 → ₹1,80,000 − ₹1,50,000 = ₹30,000.
+ * Cushion = 1 − drawn ÷ margin-call limit, so drawn must fall to that limit × (1 − target).
+ * Example: margin-call limit ₹2,00,000, drawn ₹1,80,000 → ₹1,80,000 − ₹1,50,000 = ₹30,000.
  */
-export function repayToSafe(drawn: number, limit: number, target: number = CONFIG.band.green): number {
-  return Math.max(0, Math.ceil(drawn - limit * (1 - target)));
+export function repayToSafe(drawn: number, callLimit: number, target: number = CONFIG.band.green): number {
+  return Math.max(0, Math.ceil(drawn - callLimit * (1 - target)));
 }
 
-/** What pledging every eligible, still-unpledged holding would add to the limit. */
+/**
+ * What pledging every eligible, still-unpledged holding would add:
+ * `adds` to the lending limit, `callAdds` to the margin-call limit (what fixes a shortfall).
+ */
 export function pledgeMorePotential(
   holdings: Holding[],
   pledgedIds: readonly string[],
   cfg: Config = CONFIG,
-): { ids: string[]; adds: number } {
+): { ids: string[]; adds: number; callAdds: number } {
   const all = holdings.filter((h) => isEligible(h, cfg)).map((h) => h.id);
   const ids = all.filter((id) => !pledgedIds.includes(id));
-  const adds = eligibleLimit(holdings, [...pledgedIds, ...ids], cfg) - eligibleLimit(holdings, pledgedIds, cfg);
-  return { ids, adds: round2(adds) };
+  const after = [...pledgedIds, ...ids];
+  const adds = eligibleLimit(holdings, after, cfg) - eligibleLimit(holdings, pledgedIds, cfg);
+  const callAdds = callLimit(holdings, after, cfg) - callLimit(holdings, pledgedIds, cfg);
+  return { ids, adds: round2(adds), callAdds: round2(callAdds) };
 }
 
 /** Loan-to-value: what you owe as a share of what you've pledged (0 if nothing pledged). */

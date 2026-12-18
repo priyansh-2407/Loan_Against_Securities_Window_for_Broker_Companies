@@ -3,6 +3,7 @@
  * Live safety cushion (F4, reused on the dashboard).
  * The bar fills with how much of the limit is used; colour AND a text label say the band,
  * so meaning never rests on colour alone. Thresholds come from the engine (25% / 10%).
+ * `limit` is the MARGIN-CALL limit (Σ value × margin-call LTV): the bar's end is where a margin call starts.
  * Research: 47% would take more than they need; 27% understood what a 20% fall does.
  */
 import { OctagonAlert, ShieldCheck, TriangleAlert } from "lucide-react";

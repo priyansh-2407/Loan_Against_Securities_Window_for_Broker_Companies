@@ -130,13 +130,15 @@ This is a **prototype with a simulated lender**. No real money, no real lending,
 Put all of these in one domain module (e.g. `lib/engine/`), with unit tests and hand-checked examples in the tests. UI must never re-implement them.
 
 - **Holding value** = units × latest price (NAV for MFs).
-- **Eligible amount per holding** = value × LTV for its asset class, only for pledged holdings.
-- **Eligible limit** = Σ eligible amounts of pledged holdings (capped at ₹1 crore per individual).
-- **Cushion (buffer)** = 1 − drawn ÷ eligible limit. With a uniform fall, the market can fall by roughly the cushion before a margin call.
-- **Margin call** when drawn > eligible limit. **Shortfall** = drawn − eligible limit.
-- **Stress test:** apply a % fall to all holdings or to one holding; recompute eligible limit, cushion and shortfall.
+- **Two LTVs per asset class** (see the table below): the **lending LTV** (how much we lend) and a higher **margin-call LTV** (when a margin call fires). The gap is the lender's buffer, so a normal dip doesn't trigger a call the day after you borrow.
+- **Eligible amount per holding** = value × lending LTV for its asset class, only for pledged holdings.
+- **Eligible limit** (what you can withdraw) = Σ eligible amounts of pledged holdings (capped at ₹1 crore per individual).
+- **Margin-call limit** = Σ value × margin-call LTV of pledged holdings (not capped: it measures collateral, not lending).
+- **Cushion (buffer)** = 1 − drawn ÷ margin-call limit. With a uniform fall, the market can fall by the cushion before a margin call. Drawing the full eligible limit on equity funds (50% → 60%) leaves a 16.7% cushion.
+- **Margin call** when drawn > margin-call limit. **Shortfall** = drawn − margin-call limit (the minimum to cure). The app also shows the larger amount that restores a safe 25% cushion, as the recommended fix.
+- **Stress test:** apply a % fall to all holdings or to one holding; recompute eligible limit, margin-call limit, cushion and shortfall.
 - **Alert tiers:** amber when cushion < 15%, red when cushion < 5%, margin call when cushion < 0.
-- **Cure window:** 7 days from the margin call. After it, sell pledged holdings **in the user's sell order**, only as many units as needed to clear the shortfall (selling reduces both the loan and the collateral: solve for the units correctly, include it in tests).
+- **Cure window:** 7 days from the margin call. After it, sell pledged holdings **in the user's sell order**, only as many units as needed to clear the shortfall. Selling x units at price p repays x·p and removes x·p·(margin-call LTV) of margin-call limit, so x = shortfall ÷ (p × (1 − margin-call LTV)). Include it in tests.
 - **Interest:** simple daily accrual on the drawn amount = drawn × annual rate ÷ 365; debited monthly. Interest only on what is drawn, not on the limit.
 - **Distribution credit:** payouts add to credit; each monthly debit uses credit first, then bank; leftover refunded on closure.
 - **Redeem vs borrow:** redeem cost = exit load (if within lock period) + capital-gains tax estimate + expected growth forgone over the period; borrow cost = interest over the period + processing fee.
@@ -145,17 +147,18 @@ Put all of these in one domain module (e.g. `lib/engine/`), with unit tests and 
 
 | Setting | Demo default | Note |
 |---|---|---|
-| LTV, equity mutual funds | 50% | RBI ceiling for non-debt MF units is 75%; lenders set lower |
-| LTV, debt / liquid mutual funds | 80% | RBI ceiling 85% |
-| LTV, listed shares (Group-1 only) | 50% | RBI ceiling 60% |
-| LTV, equity ETFs | 50% | Treat like equity; verify |
-| LTV, REITs / InvITs | 40% | Conservative: thinner trading, rate-sensitive |
+| LTV, equity mutual funds and equity ETFs | Lend 50% · margin call 60% | RBI cap 75% (banks) |
+| LTV, debt / liquid mutual funds | Lend 80% · margin call 85% | RBI cap 85% (banks) |
+| LTV, listed shares (Group-1 only) | Lend 50% · margin call **62.5%** | RBI cap 60% (banks), 50% (NBFCs). **The 62.5% trigger is a deliberate demo assumption above RBI's cap; label it in the UI.** |
+| LTV, REITs / InvITs | Lend 50% · margin call 60% | RBI cap 75% (banks) |
 | Interest rate | 10.5% p.a. | Demo assumption |
 | Processing fee | ₹999 one-time | Demo assumption |
 | Amber / red alert | cushion < 15% / < 5% | Product choice |
 | Cure window | 7 days | Common lender practice; check KFS in real life |
 | Equity MF exit load | 1% within 1 year | Typical; per fund |
 | Capital gains tax | Make rates configurable; show "estimate" | Do not hard-code as advice |
+
+RBI caps are from lender and fintech summaries of the amended Commercial Banks (Credit Facilities) Directions, effective 1 July 2026 (the RBI PDF could not be fetched automatically); verify against rbi.org.in before quoting them. The simulated lender is modelled as a bank. RBI also values collateral at sanction at the lower of the 6-month average and the previous close; the prototype uses the latest price (simplification).
 
 **Eligibility rules:** eligible: equity and debt mutual funds, listed Group-1 shares, equity/debt ETFs, REIT and InvIT units, government securities, sovereign gold bonds. **Not eligible:** options and futures, gold/silver/commodity ETFs, illiquid small stocks. Never offer loans to fund F&O margin.
 

@@ -2,13 +2,13 @@
  * Crash replay (F8): replay real daily prices and measure how much advance
  * warning our early alert (cushion < 15%) gives before the margin call (cushion < 0).
  *
- * Setup: on day 0 the user pledges everything and draws `drawPct` of the limit.
+ * Setup: on day 0 the user pledges everything and draws `drawPct` of the lending limit.
  * The drawn amount stays fixed (we ignore interest over a few months);
- * each day the limit moves with prices.
+ * each day the margin-call limit moves with prices, and the cushion is measured against it.
  */
 import { CONFIG, type Config } from "@/config/defaults";
 import { daysBetween } from "./dates";
-import { eligibleLimit, pledgedValue } from "./eligibility";
+import { callLimit, eligibleLimit, pledgedValue } from "./eligibility";
 import { alertTier, cushion } from "./risk";
 import type { Holding } from "./types";
 
@@ -20,12 +20,15 @@ export interface PricePoint {
 export interface ReplayDay {
   date: string;
   value: number;
+  /** Lending limit that day (what could be withdrawn). */
   limit: number;
+  /** Margin-call limit that day: the loan must stay under this. */
+  callLimit: number;
   drawn: number;
   cushion: number;
   /** Actual LTV of the loan: drawn ÷ collateral value. */
   ltv: number;
-  /** Margin-call line: the LTV at which drawn = limit (limit ÷ value). */
+  /** Margin-call line as an LTV: callLimit ÷ value (the weighted margin-call LTV). */
   maxLtv: number;
 }
 
@@ -81,15 +84,16 @@ export function replay(
   const days: ReplayDay[] = dates.map((date, i) => {
     const hs = dayHoldings(i);
     const value = pledgedValue(hs, ids);
-    const limit = eligibleLimit(hs, ids, cfg);
+    const call = callLimit(hs, ids, cfg);
     return {
       date,
       value,
-      limit,
+      limit: eligibleLimit(hs, ids, cfg),
+      callLimit: call,
       drawn,
-      cushion: cushion(drawn, limit),
+      cushion: cushion(drawn, call),
       ltv: value > 0 ? drawn / value : 0,
-      maxLtv: value > 0 ? limit / value : 0,
+      maxLtv: value > 0 ? call / value : 0,
     };
   });
 

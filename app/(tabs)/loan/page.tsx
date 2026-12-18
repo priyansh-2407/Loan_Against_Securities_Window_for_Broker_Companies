@@ -30,11 +30,12 @@ function Dashboard() {
   const track = useApp((s) => s.track);
   const holdings = useApp((s) => s.holdings);
   const pledgedIds = useApp((s) => s.loan.pledgedIds);
-  const { limit, drawn, available } = useLoanNumbers();
-  const tier = drawn > 0 ? alertTier(cushion(drawn, limit)) : "none";
+  const { limit, callLim, drawn, available } = useLoanNumbers();
+  // Alerts, cushion and fixes use the margin-call limit; "available" uses the lending limit.
+  const tier = drawn > 0 ? alertTier(cushion(drawn, callLim)) : "none";
   // In a margin call the fix is the shortfall (what cures it); otherwise, back to a 25% cushion.
   const repayAmount =
-    tier === "margin_call" ? Math.ceil(drawn - limit) : Math.min(drawn, repayToSafe(drawn, limit));
+    tier === "margin_call" ? Math.ceil(drawn - callLim) : Math.min(drawn, repayToSafe(drawn, callLim));
   const more = pledgeMorePotential(holdings, pledgedIds);
 
   const [repayOpen, setRepayOpen] = useState(false);
@@ -44,9 +45,9 @@ function Dashboard() {
   // Log each alert tier once when it first appears (not on every render).
   const lastTier = useRef<string>("none");
   useEffect(() => {
-    if (tier !== "none" && tier !== lastTier.current) track("alert_shown", { tier, cushion: Math.round(cushion(drawn, limit) * 1000) / 1000 });
+    if (tier !== "none" && tier !== lastTier.current) track("alert_shown", { tier, cushion: Math.round(cushion(drawn, callLim) * 1000) / 1000 });
     lastTier.current = tier;
-  }, [tier, drawn, limit, track]);
+  }, [tier, drawn, callLim, track]);
 
   const openRepay = (source: string) => {
     setRepaySource(source);
@@ -59,7 +60,7 @@ function Dashboard() {
   // "What would be sold" from an alert: preview the current shortfall, or the fall that would cause one.
   const seeSale = (source: string) => {
     track("fix_action", { fix: "see_sale", source });
-    const c = cushion(drawn, limit);
+    const c = cushion(drawn, callLim);
     setSale({ open: true, fall: c < 0 ? 0 : Math.min(0.4, Math.ceil(Math.max(0, c) * 100 + 1) / 100) });
   };
   const fixBtn = "pressable min-h-11 rounded-full px-4 text-[15px] font-medium";
@@ -68,7 +69,7 @@ function Dashboard() {
     <div className="enter flex flex-col gap-4 px-5 pb-6 pt-6">
       <h1 className="text-[24px] font-semibold">{t("dash.title")}</h1>
 
-      <AlertCard tier={tier} drawn={drawn} limit={limit} repay={repayAmount}>
+      <AlertCard tier={tier} drawn={drawn} callLim={callLim} repay={repayAmount}>
         {repayAmount > 0 && (
           <button type="button" onClick={() => openRepay("alert")} className={`${fixBtn} bg-primary text-white`}>
             {t("fix.repay", { amount: formatINRShort(repayAmount) })}
@@ -85,7 +86,7 @@ function Dashboard() {
       </AlertCard>
 
       <section className="rounded-2xl border border-border bg-card p-4">
-        <HealthGauge drawn={drawn} limit={limit} />
+        <HealthGauge drawn={drawn} callLim={callLim} />
         <dl className="mt-4 grid grid-cols-3 divide-x divide-border border-t border-border pt-3 text-center">
           {[
             [t("dash.drawn"), drawn],

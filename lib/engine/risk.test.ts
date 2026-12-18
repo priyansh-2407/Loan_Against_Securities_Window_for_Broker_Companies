@@ -42,34 +42,41 @@ describe("alertTier (dashboard): amber <15%, red <5%, margin call <0", () => {
 });
 
 describe("maxSafeFall equals the cushion for a uniform fall", () => {
-  const eq = mk("eq", "equity_mf", 2000, 100); // limit ₹1,00,000
+  const eq = mk("eq", "equity_mf", 2000, 100); // ₹2L value → margin-call limit ₹1,20,000 (60%)
 
-  it("₹82k drawn on ₹1L → markets can fall 18%", () => expect(maxSafeFall(82000, 100000)).toBeCloseTo(0.18));
+  it("₹82k drawn on a ₹1L margin-call limit → markets can fall 18%", () =>
+    expect(maxSafeFall(82000, 100000)).toBeCloseTo(0.18));
 
-  it("proof: an 18% fall lands exactly on the limit, 19% creates a ₹1,000 shortfall", () => {
-    expect(stress([eq], ["eq"], 82000, { fall: 0.18 }).limitAfter).toBeCloseTo(82000);
-    expect(stress([eq], ["eq"], 82000, { fall: 0.18 }).shortfall).toBeCloseTo(0);
-    expect(stress([eq], ["eq"], 82000, { fall: 0.19 }).shortfall).toBeCloseTo(1000);
+  it("proof: ₹96k on ₹1.2L is a 20% cushion; a 20% fall lands exactly on the line, 21% is ₹1,200 short", () => {
+    expect(stress([eq], ["eq"], 96000, { fall: 0 }).cushionAfter).toBeCloseTo(0.2);
+    expect(stress([eq], ["eq"], 96000, { fall: 0.2 }).callLimitAfter).toBeCloseTo(96000);
+    expect(stress([eq], ["eq"], 96000, { fall: 0.2 }).shortfall).toBeCloseTo(0);
+    expect(stress([eq], ["eq"], 96000, { fall: 0.21 }).shortfall).toBeCloseTo(1200);
   });
+
+  it("drawing the full lending limit (₹1L) leaves 1 − 50/60 = 16.7% before a margin call", () =>
+    expect(stress([eq], ["eq"], 100000, { fall: 0 }).cushionAfter).toBeCloseTo(1 / 6));
 
   it("never negative when already in a margin call", () => expect(maxSafeFall(120000, 100000)).toBe(0));
 });
 
 describe("stress test", () => {
-  const eq = mk("eq", "equity_mf", 2000, 100); // value 2L, eligible 1L
-  const liq = mk("liq", "liquid_mf", 1000, 100); // value 1L, eligible 80k
-  const rel = mk("rel", "share", 100, 2500); // value 2.5L, eligible 1.25L
+  const eq = mk("eq", "equity_mf", 2000, 100); // value ₹2L: lend ₹1L (50%), margin call above ₹1.2L (60%)
+  const liq = mk("liq", "liquid_mf", 1000, 100); // value ₹1L: lend ₹80k, margin call above ₹85k
+  const rel = mk("rel", "share", 100, 2500); // value ₹2.5L: lend ₹1.25L, margin call above ₹1,56,250 (62.5%)
 
-  it("20% fall on all: ₹1.8L limit → ₹1.44L; ₹1L drawn → cushion 30.6%", () => {
+  it("20% fall on all: lending ₹1.8L → ₹1.44L; margin-call ₹2.05L → ₹1.64L; ₹1L drawn → cushion 39.0%", () => {
     const r = stress([eq, liq], ["eq", "liq"], 100000, { fall: 0.2 });
     expect(r.limitBefore).toBe(180000);
     expect(r.limitAfter).toBeCloseTo(144000);
-    expect(r.cushionAfter).toBeCloseTo(1 - 100000 / 144000); // 0.3056
+    expect(r.callLimitBefore).toBeCloseTo(205000);
+    expect(r.callLimitAfter).toBeCloseTo(164000);
+    expect(r.cushionAfter).toBeCloseTo(1 - 100000 / 164000); // 0.3902
     expect(r.shortfall).toBe(0);
     expect(r.tierAfter).toBe("none");
   });
 
-  it("one holding: RELIANCE −30% → ₹2.5L becomes ₹1.75L, eligible ₹87,500; others unchanged", () => {
+  it("one holding: RELIANCE −30% → ₹2.5L becomes ₹1.75L, lend ₹87,500, margin call ₹1,09,375; others unchanged", () => {
     const r = stress([eq, rel], ["eq", "rel"], 150000, { fall: 0.3, holdingId: "rel" });
     const relRow = r.rows.find((x) => x.id === "rel")!;
     const eqRow = r.rows.find((x) => x.id === "eq")!;
@@ -77,18 +84,20 @@ describe("stress test", () => {
     expect(relRow.eligibleAfter).toBeCloseTo(87500);
     expect(eqRow.valueAfter).toBe(eqRow.valueBefore);
     expect(r.limitAfter).toBeCloseTo(187500); // 1,00,000 + 87,500
+    expect(r.callLimitAfter).toBeCloseTo(229375); // 1,20,000 + 1,09,375
   });
 
-  it("40% fall pushes ₹1.2L drawn on ₹1.8L into a margin call: limit ₹1.08L, shortfall ₹12,000", () => {
-    const r = stress([eq, liq], ["eq", "liq"], 120000, { fall: 0.4 });
-    expect(r.limitAfter).toBeCloseTo(108000);
-    expect(r.shortfall).toBeCloseTo(12000);
+  it("40% fall pushes ₹1.4L drawn into a margin call: margin-call limit ₹2.05L → ₹1.23L, ₹17,000 short", () => {
+    const r = stress([eq, liq], ["eq", "liq"], 140000, { fall: 0.4 });
+    expect(r.callLimitAfter).toBeCloseTo(123000);
+    expect(r.shortfall).toBeCloseTo(17000);
     expect(r.tierAfter).toBe("margin_call");
   });
 
-  it("an unpledged holding falling doesn't change the limit", () => {
+  it("an unpledged holding falling doesn't change either limit", () => {
     const r = stress([eq, rel], ["eq"], 50000, { fall: 0.4, holdingId: "rel" });
     expect(r.limitAfter).toBe(r.limitBefore);
+    expect(r.callLimitAfter).toBe(r.callLimitBefore);
   });
 });
 

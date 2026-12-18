@@ -3,12 +3,22 @@
  *
  * LTV (loan-to-value) = how much you can borrow for every ₹100 you pledge.
  * An equity fund at 50% LTV: pledge ₹100 → borrow up to ₹50.
+ *
+ * Each asset class has two LTVs:
+ *  - lending LTV (50% for equity funds): the most you can withdraw;
+ *  - margin-call LTV (60%): a margin call fires only when the loan goes above this share
+ *    of the value. The gap is the lender's buffer against everyday dips.
  */
 import { CONFIG, type Config } from "@/config/defaults";
 import type { AssetKind, Holding } from "./types";
 
 export function ltvFor(kind: AssetKind, cfg: Config = CONFIG): number {
   return cfg.ltv[kind];
+}
+
+/** Margin-call LTV: the loan may rise to this share of the value before a margin call. */
+export function callLtvFor(kind: AssetKind, cfg: Config = CONFIG): number {
+  return cfg.callLtv[kind];
 }
 
 /** F&O and commodity ETFs have LTV 0: never eligible, never lent against. */
@@ -46,4 +56,20 @@ export function eligibleLimit(
 export function pledgedValue(holdings: Holding[], pledgedIds: readonly string[]): number {
   const pledged = new Set(pledgedIds);
   return holdings.filter((h) => pledged.has(h.id)).reduce((acc, h) => acc + holdingValue(h), 0);
+}
+
+/** What this holding adds to the margin-call limit if pledged: value × margin-call LTV. */
+export function callAmount(h: Holding, cfg: Config = CONFIG): number {
+  return isEligible(h, cfg) ? holdingValue(h) * callLtvFor(h.kind, cfg) : 0;
+}
+
+/**
+ * Margin-call limit = Σ value × margin-call LTV of the pledged holdings.
+ * A margin call fires when the loan goes above this. Not capped at ₹1 crore:
+ * it measures collateral, not how much we lend.
+ * Example: ₹2L equity fund pledged → lend up to ₹1L (50%), margin call above ₹1.2L (60%).
+ */
+export function callLimit(holdings: Holding[], pledgedIds: readonly string[], cfg: Config = CONFIG): number {
+  const pledged = new Set(pledgedIds);
+  return holdings.filter((h) => pledged.has(h.id)).reduce((acc, h) => acc + callAmount(h, cfg), 0);
 }

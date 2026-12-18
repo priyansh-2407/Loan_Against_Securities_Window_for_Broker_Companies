@@ -14,8 +14,8 @@ import { SellOrderList } from "@/components/las/SellOrderList";
 import { Sheet } from "@/components/las/Sheet";
 import { DEMO_BANK } from "@/lib/data/portfolio";
 import {
+  callLimit,
   cushion,
-  eligibleLimit,
   formatINR,
   formatINRShort,
   formatPct,
@@ -41,9 +41,10 @@ export function RepaySheet({
   const loan = useApp((s) => s.loan);
   const repay = useApp((s) => s.repay);
   const track = useApp((s) => s.track);
-  const limit = eligibleLimit(holdings, loan.pledgedIds);
+  // Cushion and "back to 25%" are measured against the margin-call limit.
+  const callLim = callLimit(holdings, loan.pledgedIds);
   const drawn = loan.drawn;
-  const toSafe = Math.min(drawn, repayToSafe(drawn, limit));
+  const toSafe = Math.min(drawn, repayToSafe(drawn, callLim));
   const [amount, setAmount] = useState(0);
   const over = amount > drawn;
   const valid = amount > 0 && !over;
@@ -52,7 +53,7 @@ export function RepaySheet({
     const after = drawn - amount;
     repay(amount);
     track("fix_action", { fix: "repay", amount, source });
-    toast.success(t("repay.done", { amount: formatINR(amount), pct: formatPct(Math.max(0, cushion(after, limit))) }));
+    toast.success(t("repay.done", { amount: formatINR(amount), pct: formatPct(Math.max(0, cushion(after, callLim))) }));
     setAmount(0);
     onOpenChange(false);
   };
@@ -97,7 +98,7 @@ export function RepaySheet({
           </Chip>
         </div>
         <div className="rounded-2xl border border-border p-4">
-          <CushionBar used={valid ? drawn - amount : drawn} limit={limit} />
+          <CushionBar used={valid ? drawn - amount : drawn} limit={callLim} />
         </div>
         <p className="text-[14px] text-ink-muted">{t("repay.from", { bank: `${DEMO_BANK.name} ${DEMO_BANK.masked}` })}</p>
         <Button disabled={!valid} onClick={confirm}>

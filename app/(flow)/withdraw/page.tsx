@@ -18,6 +18,7 @@ import { RedeemVsBorrowSheet } from "@/components/las/RedeemVsBorrow";
 import { CONFIG } from "@/config/defaults";
 import { DEMO_BANK } from "@/lib/data/portfolio";
 import {
+  callLimit,
   cushion,
   cushionBand,
   eligibleLimit,
@@ -51,7 +52,10 @@ function Withdraw() {
   const withdraw = useApp((s) => s.withdraw);
   const track = useApp((s) => s.track);
 
+  // Two limits: what you can withdraw (lending LTV) and when a margin call starts (margin-call LTV).
+  // The cushion is always measured against the margin-call limit.
   const limit = eligibleLimit(holdings, loan.pledgedIds);
+  const callLim = callLimit(holdings, loan.pledgedIds);
   // Fixed when the flow opens, so the done screen still shows the right "before" numbers.
   const [drawnBefore] = useState(loan.drawn);
   const available = Math.max(0, Math.floor(limit - drawnBefore));
@@ -80,7 +84,7 @@ function Withdraw() {
             amount={amount}
             setAmount={setAmount}
             drawn={drawnBefore}
-            limit={limit}
+            callLim={callLim}
             available={available}
             onNext={() => setPhase("review")}
           />
@@ -89,11 +93,11 @@ function Withdraw() {
           <ReviewStep
             amount={amount}
             drawn={drawnBefore}
-            limit={limit}
+            callLim={callLim}
             feePaid={loan.feePaid}
             onConfirm={() => {
               const after = drawnBefore + amount;
-              const c = cushion(after, limit);
+              const c = cushion(after, callLim);
               withdraw(amount, CONFIG.processingFee);
               track("withdraw_completed", {
                 amount,
@@ -106,7 +110,7 @@ function Withdraw() {
             }}
           />
         )}
-        {phase === "done" && <DoneStep amount={amount} drawn={drawnBefore + amount} limit={limit} />}
+        {phase === "done" && <DoneStep amount={amount} drawn={drawnBefore + amount} callLim={callLim} />}
       </main>
     </>
   );
@@ -116,14 +120,14 @@ function AmountStep({
   amount,
   setAmount,
   drawn,
-  limit,
+  callLim,
   available,
   onNext,
 }: {
   amount: number;
   setAmount: (n: number) => void;
   drawn: number;
-  limit: number;
+  callLim: number;
   available: number;
   onNext: () => void;
 }) {
@@ -131,8 +135,8 @@ function AmountStep({
   const [compare, setCompare] = useState(false);
   const error = validateWithdraw(amount, available);
   const after = drawn + amount;
-  const band = cushionBand(cushion(after, limit));
-  const safeMax = safeWithdrawMax(drawn, limit);
+  const band = cushionBand(cushion(after, callLim));
+  const safeMax = Math.min(available, safeWithdrawMax(drawn, callLim));
   const chips = quickPicks(available, safeMax);
   const showFix = amount > 0 && error === null && band !== "green" && safeMax > 0;
 
@@ -191,7 +195,7 @@ function AmountStep({
         )}
 
         <div className="rounded-2xl border border-border bg-card p-4">
-          <CushionBar used={after} limit={limit} />
+          <CushionBar used={after} limit={callLim} />
           {showFix && (
             <div className="mt-3 flex items-center justify-between gap-3 border-t border-border pt-3">
               <p className="text-[14px] text-ink-muted">{t("wd.safeFix", { amount: formatINR(safeMax) })}</p>
@@ -244,19 +248,19 @@ function AmountStep({
 function ReviewStep({
   amount,
   drawn,
-  limit,
+  callLim,
   feePaid,
   onConfirm,
 }: {
   amount: number;
   drawn: number;
-  limit: number;
+  callLim: number;
   feePaid: boolean;
   onConfirm: () => void;
 }) {
   const t = useT();
   const after = drawn + amount;
-  const c = cushion(after, limit);
+  const c = cushion(after, callLim);
   const band = cushionBand(c);
   const rows: [string, string][] = [
     [t("wdr.to"), `${DEMO_BANK.name} ${DEMO_BANK.masked}`],
@@ -293,7 +297,7 @@ function ReviewStep({
   );
 }
 
-function DoneStep({ amount, drawn, limit }: { amount: number; drawn: number; limit: number }) {
+function DoneStep({ amount, drawn, callLim }: { amount: number; drawn: number; callLim: number }) {
   const t = useT();
   return (
     <div key="done" className="enter flex flex-1 flex-col">
@@ -307,7 +311,7 @@ function DoneStep({ amount, drawn, limit }: { amount: number; drawn: number; lim
         </p>
       </div>
       <section className="mx-5 mt-6 rounded-2xl border border-border bg-card p-4">
-        <CushionBar used={drawn} limit={limit} />
+        <CushionBar used={drawn} limit={callLim} />
         <p className="mt-3 border-t border-border pt-3 text-[14px] text-ink-muted">{t("wdd.watch")}</p>
       </section>
       <StickyFooter screen="withdraw_done">

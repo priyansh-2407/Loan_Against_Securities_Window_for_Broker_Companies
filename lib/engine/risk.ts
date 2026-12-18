@@ -1,14 +1,17 @@
 /**
  * Loan safety: cushion, alert tiers, stress tests, margin calls, cure window.
  *
- * Cushion (buffer) = 1 − drawn ÷ eligible limit.
- * Because the limit moves in proportion to prices, if ALL holdings fall by the
+ * Cushion (buffer) = 1 − drawn ÷ MARGIN-CALL limit (Σ value × margin-call LTV).
+ * Because that limit moves in proportion to prices, if ALL holdings fall by the
  * same %, the market can fall by exactly the cushion before a margin call.
- * Example: limit ₹1,00,000, drawn ₹82,000 → cushion 18% → "markets can fall 18%".
+ * Example: margin-call limit ₹1,00,000, drawn ₹82,000 → cushion 18% → "markets can fall 18%".
+ * Drawing the full lending limit on equity funds (50%) against a 60% trigger leaves 1 − 50/60 = 16.7%.
+ *
+ * Pass the margin-call limit (callLimit) as `limit` to cushion() and marginCall().
  */
 import { CONFIG, type Config } from "@/config/defaults";
 import { addDays, daysBetween } from "./dates";
-import { eligibleAmount, eligibleLimit, holdingValue } from "./eligibility";
+import { callLimit, eligibleAmount, eligibleLimit, holdingValue } from "./eligibility";
 import type { Holding } from "./types";
 
 export function cushion(drawn: number, limit: number): number {
@@ -38,7 +41,7 @@ export function maxSafeFall(drawn: number, limit: number): number {
   return Math.max(0, cushion(drawn, limit));
 }
 
-/** Margin call when drawn > eligible limit. Shortfall = drawn − limit. */
+/** Margin call when drawn > margin-call limit. Shortfall = drawn − that limit (the minimum to cure). */
 export function marginCall(drawn: number, limit: number): { inCall: boolean; shortfall: number } {
   const shortfall = Math.max(0, drawn - limit);
   return { inCall: shortfall > 0, shortfall };
@@ -63,15 +66,22 @@ export interface StressRow {
 export interface StressResult {
   rows: StressRow[];
   holdingsAfter: Holding[];
+  /** Withdrawable (lending) limit before and after the fall. */
   limitBefore: number;
   limitAfter: number;
+  /** Margin-call limit before and after: the loan must stay under this. */
+  callLimitBefore: number;
+  callLimitAfter: number;
   cushionBefore: number;
   cushionAfter: number;
   shortfall: number;
   tierAfter: AlertTier;
 }
 
-/** Apply a % fall to all holdings or one holding, and recompute limit, cushion, shortfall. */
+/**
+ * Apply a % fall to all holdings or one holding, and recompute both limits, the cushion
+ * (measured against the margin-call limit) and any shortfall.
+ */
 export function stress(
   holdings: Holding[],
   pledgedIds: readonly string[],
@@ -92,17 +102,19 @@ export function stress(
     eligibleBefore: eligibleAmount(h, cfg),
     eligibleAfter: eligibleAmount(holdingsAfter[i], cfg),
   }));
-  const limitBefore = eligibleLimit(holdings, pledgedIds, cfg);
-  const limitAfter = eligibleLimit(holdingsAfter, pledgedIds, cfg);
-  const cushionAfter = cushion(drawn, limitAfter);
+  const callBefore = callLimit(holdings, pledgedIds, cfg);
+  const callAfter = callLimit(holdingsAfter, pledgedIds, cfg);
+  const cushionAfter = cushion(drawn, callAfter);
   return {
     rows,
     holdingsAfter,
-    limitBefore,
-    limitAfter,
-    cushionBefore: cushion(drawn, limitBefore),
+    limitBefore: eligibleLimit(holdings, pledgedIds, cfg),
+    limitAfter: eligibleLimit(holdingsAfter, pledgedIds, cfg),
+    callLimitBefore: callBefore,
+    callLimitAfter: callAfter,
+    cushionBefore: cushion(drawn, callBefore),
     cushionAfter,
-    shortfall: marginCall(drawn, limitAfter).shortfall,
+    shortfall: marginCall(drawn, callAfter).shortfall,
     tierAfter: alertTier(cushionAfter, cfg),
   };
 }

@@ -5,20 +5,53 @@
  */
 import type { AssetKind } from "@/lib/engine/types";
 
+/**
+ * Lending LTV: how much we lend for every ₹100 pledged (the withdrawable limit).
+ * Margin-call LTV (CALL_LTV): when the loan goes above this share of the value, a margin call fires.
+ * The gap between the two is the lender's buffer. RBI_CAP is the regulatory maximum for banks
+ * (amended Commercial Banks (Credit Facilities) Directions, from 1 July 2026; verify on rbi.org.in).
+ */
 export const LTV: Record<AssetKind, number> = {
-  equity_mf: 0.5, // RBI ceiling for non-debt MF units is 75%; lenders set lower
-  debt_mf: 0.8, // RBI ceiling 85%
+  equity_mf: 0.5,
+  debt_mf: 0.8,
   liquid_mf: 0.8,
-  share: 0.5, // Group-1 listed shares; RBI ceiling 60%
+  share: 0.5, // Group-1 listed shares
   etf: 0.5, // equity ETFs treated like equity
-  reit: 0.4, // conservative: thinner trading, rate-sensitive
-  invit: 0.4,
+  reit: 0.5,
+  invit: 0.5,
   fno: 0, // never eligible: we don't lend against or for F&O
-  commodity_etf: 0, // gold/silver/commodity ETFs not eligible
+  commodity_etf: 0, // gold/silver/commodity ETFs not eligible (RBI bars lending against them)
+};
+
+export const CALL_LTV: Record<AssetKind, number> = {
+  equity_mf: 0.6,
+  debt_mf: 0.85,
+  liquid_mf: 0.85,
+  // DEMO ASSUMPTION, deliberately ABOVE RBI's 60% cap for banks (50% for NBFCs). Labelled in the UI.
+  share: 0.625,
+  etf: 0.6,
+  reit: 0.6,
+  invit: 0.6,
+  fno: 0,
+  commodity_etf: 0,
+};
+
+export const RBI_CAP: Record<AssetKind, number> = {
+  equity_mf: 0.75,
+  debt_mf: 0.85,
+  liquid_mf: 0.85,
+  share: 0.6,
+  etf: 0.75,
+  reit: 0.75,
+  invit: 0.75,
+  fno: 0,
+  commodity_etf: 0,
 };
 
 export const CONFIG = {
   ltv: LTV,
+  callLtv: CALL_LTV,
+  rbiCap: RBI_CAP,
   /** Per-individual cap on the eligible limit (₹1 crore). */
   maxLimit: 1_00_00_000,
   /** Annual interest rate, simple daily accrual. */

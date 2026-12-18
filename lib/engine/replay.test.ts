@@ -6,45 +6,46 @@ import { alignSeries, replay } from "./replay";
 const fund = mk("a", "equity_mf", 1000, 100);
 const series = {
   a: [
-    { date: "2020-03-02", price: 100 }, // limit ₹50,000
-    { date: "2020-03-03", price: 95 }, //  ₹47,500
-    { date: "2020-03-04", price: 88 }, //  ₹44,000
-    { date: "2020-03-05", price: 84 }, //  ₹42,000
-    { date: "2020-03-09", price: 78 }, //  ₹39,000
+    { date: "2020-03-02", price: 100 }, // lending limit ₹50,000 · margin-call limit ₹60,000
+    { date: "2020-03-03", price: 95 }, //  margin-call limit ₹57,000
+    { date: "2020-03-04", price: 88 }, //  ₹52,800
+    { date: "2020-03-05", price: 84 }, //  ₹50,400
+    { date: "2020-03-09", price: 78 }, //  ₹46,800
   ],
 };
 
-describe("crash replay", () => {
-  it("80% drawn (₹40,000): warning fires on 4 Mar (cushion 9.1%), margin call on 9 Mar (−2.6%)", () => {
-    const r = replay([fund], series, 0.8);
-    expect(r.drawn).toBe(40000);
-    // cushions: 20%, 15.8%, 9.1%, 4.8%, −2.6%
-    expect(r.days.map((d) => Number(d.cushion.toFixed(3)))).toEqual([0.2, 0.158, 0.091, 0.048, -0.026]);
-    expect(r.earlyWarningDate).toBe("2020-03-04");
+describe("crash replay (cushion against the 60% margin-call line)", () => {
+  it("100% drawn (₹50,000): warning on 3 Mar (cushion 12.3%), margin call on 9 Mar (−6.8%)", () => {
+    const r = replay([fund], series, 1);
+    expect(r.drawn).toBe(50000);
+    // cushions = 1 − 50,000 ÷ margin-call limit: 16.7%, 12.3%, 5.3%, 0.8%, −6.8%
+    expect(r.days.map((d) => Number(d.cushion.toFixed(3)))).toEqual([0.167, 0.123, 0.053, 0.008, -0.068]);
+    expect(r.earlyWarningDate).toBe("2020-03-03");
     expect(r.marginCallDate).toBe("2020-03-09");
-    expect(r.tradingDaysOfWarning).toBe(2);
-    expect(r.calendarDaysOfWarning).toBe(5);
+    expect(r.tradingDaysOfWarning).toBe(3);
+    expect(r.calendarDaysOfWarning).toBe(6);
   });
 
-  it("LTV on day 1: ₹40k ÷ ₹1L = 40%, margin-call line at 50%", () => {
-    const d0 = replay([fund], series, 0.8).days[0];
-    expect(d0.ltv).toBeCloseTo(0.4);
-    expect(d0.maxLtv).toBeCloseTo(0.5);
+  it("LTV on day 1 at a full draw: ₹50k ÷ ₹1L = 50%, margin-call line at 60%", () => {
+    const d0 = replay([fund], series, 1).days[0];
+    expect(d0.ltv).toBeCloseTo(0.5);
+    expect(d0.maxLtv).toBeCloseTo(0.6);
+    expect(d0.limit).toBeCloseTo(50000);
+    expect(d0.callLimit).toBeCloseTo(60000);
   });
 
-  it("50% drawn never breaches: no warning, no call", () => {
+  it("80% drawn (₹40,000): a 22% fall only reaches the warning (14.5% on 9 Mar), no margin call", () => {
+    const r = replay([fund], series, 0.8);
+    expect(r.earlyWarningDate).toBe("2020-03-09");
+    expect(r.marginCallDate).toBeNull();
+    expect(r.tradingDaysOfWarning).toBeNull();
+  });
+
+  it("50% drawn never gets close: no warning, worst cushion 1 − 25,000 ÷ 46,800 = 46.6%", () => {
     const r = replay([fund], series, 0.5);
     expect(r.earlyWarningDate).toBeNull();
     expect(r.marginCallDate).toBeNull();
-    expect(r.tradingDaysOfWarning).toBeNull();
-    expect(r.worstCushion).toBeCloseTo(1 - 25000 / 39000);
-  });
-
-  it("100% drawn: warned on day 1 (cushion 0), call on day 2", () => {
-    const r = replay([fund], series, 1);
-    expect(r.earlyWarningDate).toBe("2020-03-02");
-    expect(r.marginCallDate).toBe("2020-03-03");
-    expect(r.tradingDaysOfWarning).toBe(1);
+    expect(r.worstCushion).toBeCloseTo(1 - 25000 / 46800);
   });
 });
 

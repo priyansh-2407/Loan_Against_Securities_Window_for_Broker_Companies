@@ -21,6 +21,7 @@ import { DEMO_BANK } from "@/lib/data/portfolio";
 import {
   accrue,
   balanceHistory,
+  callLimit,
   cushion,
   cushionBand,
   eligibleLimit,
@@ -43,10 +44,10 @@ const TONE: Record<Band, { text: string; tint: string; stroke: string; Icon: typ
   red: { text: "text-risk", tint: "bg-risk-tint", stroke: "var(--risk)", Icon: OctagonAlert },
 };
 
-/** Half-ring gauge of the safety cushion, same bands and colours as the withdraw bar. */
-export function HealthGauge({ drawn, limit }: { drawn: number; limit: number }) {
+/** Half-ring gauge of the safety cushion (against the margin-call limit), same bands as withdraw. */
+export function HealthGauge({ drawn, callLim }: { drawn: number; callLim: number }) {
   const t = useT();
-  const c = cushion(drawn, limit);
+  const c = cushion(drawn, callLim);
   const band = cushionBand(c);
   const pct = formatPct(Math.max(0, c));
   const label = t(`wd.band.${band}` as Key);
@@ -97,19 +98,20 @@ export function HealthGauge({ drawn, limit }: { drawn: number; limit: number }) 
 export function AlertCard({
   tier,
   drawn,
-  limit,
+  callLim,
   repay,
   children,
 }: {
   tier: AlertTier;
   drawn: number;
-  limit: number;
+  /** Margin-call limit: the alert copy names it ("a margin call starts above ₹X"). */
+  callLim: number;
   repay: number;
   children: React.ReactNode;
 }) {
   const t = useT();
   if (tier === "none") return null;
-  const c = cushion(drawn, limit);
+  const c = cushion(drawn, callLim);
   const pct = formatPct(Math.max(0, c));
   const isCall = tier === "margin_call";
   // Colour follows the same cushion band as the gauge (the copy follows the alert tier),
@@ -120,10 +122,10 @@ export function AlertCard({
   const ink = amber ? "text-watch" : "text-risk";
   const vars = {
     pct,
-    limit: formatINR(limit),
+    call: formatINR(callLim),
     repay: formatINR(repay),
     drawn: formatINR(drawn),
-    shortfall: formatINR(Math.max(0, drawn - limit)),
+    shortfall: formatINR(Math.max(0, Math.ceil(drawn - callLim))),
   };
   const key = isCall ? "call" : tier;
   return (
@@ -152,7 +154,8 @@ export function WhatIf({ onSeeSale }: { onSeeSale: (fall: number, holdingId?: st
   const band = cushionBand(s.cushionAfter);
   const valueAfter = pledgedValue(s.holdingsAfter, loan.pledgedIds);
   const ltvAfter = loanToValue(loan.drawn, valueAfter);
-  const ltvMax = valueAfter > 0 ? s.limitAfter / valueAfter : 0;
+  // Margin-call line as a share of value (weighted margin-call LTV of what's pledged).
+  const ltvMax = valueAfter > 0 ? s.callLimitAfter / valueAfter : 0;
   const verdict =
     s.tierAfter === "margin_call"
       ? t("whatif.call", { amount: formatINR(s.shortfall) })
@@ -433,5 +436,6 @@ export function useLoanNumbers() {
   const holdings = useApp((s) => s.holdings);
   const loan = useApp((s) => s.loan);
   const limit = eligibleLimit(holdings, loan.pledgedIds);
-  return { limit, drawn: loan.drawn, available: Math.max(0, limit - loan.drawn) };
+  const callLim = callLimit(holdings, loan.pledgedIds);
+  return { limit, callLim, drawn: loan.drawn, available: Math.max(0, limit - loan.drawn) };
 }

@@ -16,6 +16,7 @@ export function HowItWorksSheet({ open, onOpenChange }: { open: boolean; onOpenC
   const rows: [Key, string][] = [
     ["hiw.rate", t("hiw.rateValue", { rate: formatPct(CONFIG.annualRate, 1) })],
     ["hiw.fee", t("hiw.feeValue", { fee: formatINR(CONFIG.processingFee) })],
+    ["hiw.cushion", t("hiw.cushionValue")],
     ["hiw.alerts", t("hiw.alertsValue", { amber: formatPct(CONFIG.alert.amber), red: formatPct(CONFIG.alert.red) })],
     ["hiw.cure", t("hiw.cureValue", { days: CONFIG.cureDays })],
   ];
@@ -24,14 +25,24 @@ export function HowItWorksSheet({ open, onOpenChange }: { open: boolean; onOpenC
       <h3 className="text-[15px] font-semibold">{t("hiw.ltvHead")}</h3>
       <dl className="mt-2 divide-y divide-border rounded-xl border border-border">
         {KINDS.map((k) => (
-          <div key={k} className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-[15px]">
-            <dt className="min-w-0">{t(`kind.${k}` as Key)}</dt>
-            <dd className={`tabular shrink-0 font-medium ${CONFIG.ltv[k] ? "" : "text-ink-muted"}`}>
-              {CONFIG.ltv[k] ? formatPct(CONFIG.ltv[k]) : t("elig.notEligible")}
+          <div key={k} className="px-3.5 py-2.5">
+            <dt className="text-[15px] font-medium">{t(`kind.${k}` as Key)}</dt>
+            <dd className="tabular text-pretty text-[14px] text-ink-muted">
+              {CONFIG.ltv[k]
+                ? t("hiw.lendLine", {
+                    lend: formatPct(CONFIG.ltv[k]),
+                    call: formatPct(CONFIG.callLtv[k], CONFIG.callLtv[k] * 100 % 1 ? 1 : 0),
+                    cap: formatPct(CONFIG.rbiCap[k]),
+                  })
+                : t("elig.notEligible")}
+              {CONFIG.callLtv[k] > CONFIG.rbiCap[k] && CONFIG.rbiCap[k] > 0 && (
+                <span className="mt-1 block rounded-lg bg-watch-tint px-2 py-1.5 text-[13px] text-watch">{t("hiw.sharesNote")}</span>
+              )}
             </dd>
           </div>
         ))}
       </dl>
+      <p className="mt-2 text-[13px] text-ink-muted">{t("hiw.source")}</p>
       <dl className="mt-4 flex flex-col gap-3">
         {rows.map(([k, v]) => (
           <div key={k}>

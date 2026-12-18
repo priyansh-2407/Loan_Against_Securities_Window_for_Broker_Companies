@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { eligibleAmount, eligibleLimit, holdingValue, isEligible, ltvFor } from "./eligibility";
+import { callLimit, callLtvFor, eligibleAmount, eligibleLimit, holdingValue, isEligible, ltvFor } from "./eligibility";
 import { mk } from "./fixtures";
 
 describe("LTV by asset class (config/defaults.ts)", () => {
@@ -9,8 +9,8 @@ describe("LTV by asset class (config/defaults.ts)", () => {
     ["debt_mf", 0.8],
     ["share", 0.5],
     ["etf", 0.5],
-    ["reit", 0.4],
-    ["invit", 0.4],
+    ["reit", 0.5],
+    ["invit", 0.5],
     ["fno", 0],
     ["commodity_etf", 0],
   ] as const)("%s → %d", (kind, ltv) => expect(ltvFor(kind)).toBe(ltv));
@@ -50,4 +50,38 @@ describe("eligibleLimit", () => {
   });
 
   it("no holdings → ₹0", () => expect(eligibleLimit([], [])).toBe(0));
+});
+
+describe("margin-call LTV: the buffer above what we lend", () => {
+  it.each([
+    ["equity_mf", 0.6],
+    ["liquid_mf", 0.85],
+    ["debt_mf", 0.85],
+    ["share", 0.625], // demo assumption above RBI's 60% bank cap (labelled in the UI)
+    ["etf", 0.6],
+    ["reit", 0.6],
+    ["invit", 0.6],
+    ["fno", 0],
+    ["commodity_etf", 0],
+  ] as const)("%s → %d", (kind, ltv) => expect(callLtvFor(kind)).toBe(ltv));
+
+  it("margin-call LTV is never below the lending LTV", () => {
+    for (const k of ["equity_mf", "liquid_mf", "debt_mf", "share", "etf", "reit", "invit"] as const)
+      expect(callLtvFor(k)).toBeGreaterThan(ltvFor(k));
+  });
+});
+
+describe("callLimit: Σ value × margin-call LTV of pledged holdings", () => {
+  const eq = mk("eq", "equity_mf", 2000, 100); // ₹2L × 60% = ₹1,20,000
+  const sh = mk("sh", "share", 100, 1000); // ₹1L × 62.5% = ₹62,500
+  const fno = mk("fno", "fno", 100, 1000);
+  it("₹1,20,000 + ₹62,500 = ₹1,82,500; F&O and unpledged add nothing", () => {
+    expect(callLimit([eq, sh, fno], ["eq", "sh", "fno"])).toBe(182500);
+    expect(callLimit([eq, sh], ["eq"])).toBe(120000);
+  });
+  it("not capped at ₹1 crore: ₹3 crore of equity → ₹1.8 crore margin-call limit, ₹1 crore lending limit", () => {
+    const big = mk("big", "equity_mf", 300000, 100);
+    expect(callLimit([big], ["big"])).toBe(18000000);
+    expect(eligibleLimit([big], ["big"])).toBe(10000000);
+  });
 });

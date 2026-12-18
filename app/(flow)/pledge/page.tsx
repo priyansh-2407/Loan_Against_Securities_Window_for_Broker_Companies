@@ -17,6 +17,7 @@ import { Hydrated } from "@/components/las/Providers";
 import { SellOrderList } from "@/components/las/SellOrderList";
 import { CONFIG } from "@/config/defaults";
 import {
+  callLimit,
   defaultSellOrder,
   eligibleAmount,
   eligibleLimit,
@@ -303,6 +304,7 @@ function ReviewStep({
     [t("pledge.review.today"), formatINR(0)],
     [t("pledge.review.rate"), t("pledge.review.rateValue", { rate: formatPct(CONFIG.annualRate, 1) })],
     [t("pledge.review.fee"), t("pledge.review.feeValue", { fee: formatINR(CONFIG.processingFee) })],
+    [t("pledge.review.call"), t("pledge.review.callValue", { amount: formatINR(callLimit(holdings, selected)) })],
     [t("pledge.review.cure"), t("pledge.review.cureValue")],
     [t("pledge.review.lender"), t("pledge.review.lenderValue")],
   ];

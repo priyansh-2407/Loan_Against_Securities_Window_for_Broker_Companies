@@ -5,16 +5,17 @@
  * holdings in the user's chosen order, and only as much as needed.
  *
  * The maths (why you must sell MORE than the shortfall):
+ *   The shortfall is measured against the MARGIN-CALL limit (Σ value × margin-call LTV).
  *   Selling x units at price p repays the loan by x·p,
- *   but it also removes that collateral, so the limit falls by x·p·LTV.
- *   The gap closes by x·p·(1 − LTV) per sale. So to close a shortfall S:
- *       x = S ÷ (p × (1 − LTV))
- *   Example: shortfall ₹20,000 on an equity fund (LTV 50%) at ₹100/unit
- *       x = 20,000 ÷ (100 × 0.5) = 400 units → ₹40,000 sold.
- *   A liquid fund (LTV 80%) needs 20,000 ÷ (100 × 0.2) = 1,000 units → ₹1,00,000 sold.
+ *   but it also removes that collateral, so the margin-call limit falls by x·p·callLTV.
+ *   The gap closes by x·p·(1 − callLTV) per sale. So to close a shortfall S:
+ *       x = S ÷ (p × (1 − callLTV))
+ *   Example: shortfall ₹20,000 on an equity fund (margin call at 60%) at ₹100/unit
+ *       x = 20,000 ÷ (100 × 0.4) = 500 units → ₹50,000 sold.
+ *   A liquid fund (margin call at 85%) needs 20,000 ÷ (100 × 0.15) ≈ 1,333.334 units → ₹1,33,333 sold.
  */
 import { CONFIG, type Config } from "@/config/defaults";
-import { eligibleAmount, eligibleLimit, isEligible, ltvFor } from "./eligibility";
+import { callLimit, callLtvFor, eligibleAmount, isEligible, ltvFor } from "./eligibility";
 import type { AssetKind, Holding } from "./types";
 
 /** Shares, ETFs, REIT and InvIT units sell in whole units; mutual funds to 3 decimals. */
@@ -38,7 +39,8 @@ export interface SalePlan {
   /** Shortfall still left after selling everything pledged (0 if fully covered). */
   uncovered: number;
   loanAfter: number;
-  limitAfter: number;
+  /** Margin-call limit after the sale (the loan is at or under it if fully covered). */
+  callLimitAfter: number;
   holdingsAfter: Holding[];
 }
 
@@ -57,15 +59,15 @@ export function planForcedSale(
   let loan = drawn;
   const sales: Sale[] = [];
   const pledged = new Set(pledgedIds);
-  const shortfallNow = () => loan - eligibleLimit(current, pledgedIds, cfg);
+  const shortfallNow = () => loan - callLimit(current, pledgedIds, cfg);
 
   for (const id of sellOrder) {
     if (!pledged.has(id)) continue;
-    // A few passes per holding handle the ₹1 crore cap, where the limit falls slower than x·p·LTV.
+    // A few passes per holding absorb rounding (whole shares, 3-decimal fund units).
     for (let pass = 0; pass < 5 && shortfallNow() > 0.005; pass++) {
       const h = current.find((x) => x.id === id);
       if (!h || !isEligible(h, cfg)) break;
-      const ltv = ltvFor(h.kind, cfg);
+      const ltv = callLtvFor(h.kind, cfg);
       const needed = roundUpUnits(h.kind, shortfallNow() / (h.price * (1 - ltv)));
       const units = Math.min(needed, h.units);
       const proceeds = Math.min(units * h.price, loan);
@@ -82,20 +84,20 @@ export function planForcedSale(
     }
   }
 
-  const limitAfter = eligibleLimit(current, pledgedIds, cfg);
+  const callAfter = callLimit(current, pledgedIds, cfg);
   return {
     sales,
     totalProceeds: sales.reduce((a, s) => a + s.proceeds, 0),
-    uncovered: Math.max(0, loan - limitAfter),
+    uncovered: Math.max(0, loan - callAfter),
     loanAfter: loan,
-    limitAfter,
+    callLimitAfter: callAfter,
     holdingsAfter: current,
   };
 }
 
 /** How much of this holding must be sold to cover a shortfall of `amount` (₹10,000 by default). */
 export function costToCover(h: Holding, amount = 10_000, cfg: Config = CONFIG): number {
-  const ltv = ltvFor(h.kind, cfg);
+  const ltv = callLtvFor(h.kind, cfg);
   return ltv > 0 ? amount / (1 - ltv) : Infinity;
 }
 
