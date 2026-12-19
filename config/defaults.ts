@@ -94,6 +94,8 @@ export const CONFIG = {
   } satisfies Record<AssetKind, number>,
   /** With "reduce loan" payouts, credit older than this goes to principal. */
   creditToPrincipalAfterMonths: 3,
+  /** REIT/InvIT payouts arrive quarterly on this day (demo assumption; real dates vary). */
+  payout: { months: [2, 5, 8, 11], day: 15 },
   /** Demo OTP shown on screen. Not a real OTP. */
   demoOtp: "123456",
 } as const;

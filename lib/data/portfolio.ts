@@ -72,6 +72,7 @@ export const DEMO_PORTFOLIO: DemoHolding[] = [
     price: 402.3,
     avgCost: 371.5,
     buyDate: "2025-09-09",
+    payoutPerUnit: 6, // ₹ per quarter: demo assumption, not a forecast
     source: { ticker: "EMBASSY.NS" },
   },
   {

@@ -20,6 +20,7 @@ import {
   useLoanNumbers,
 } from "@/components/las/LoanCards";
 import { RepaySheet, SaleSheet } from "@/components/las/LoanSheets";
+import { PayoutCard } from "@/components/las/PayoutCredit";
 import { Hydrated } from "@/components/las/Providers";
 import { alertTier, cureDaysLeft, cushion, formatINRShort, pledgeMorePotential, repayToSafe } from "@/lib/engine";
 import { useT } from "@/lib/i18n";
@@ -154,6 +155,7 @@ function Dashboard() {
 
       {drawn > 0 && <WhatIf onSeeSale={(fall, holdingId) => setSale({ open: true, fall, holdingId })} />}
       <InterestCard />
+      <PayoutCard />
       <SellOrderCard onEdit={() => setSale((s) => ({ ...s, open: true }))} />
       <History />
       <DemoControls />

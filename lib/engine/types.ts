@@ -26,6 +26,8 @@ export interface Holding {
   buyDate: string;
   /** Index funds sort ahead of other equity funds in the default sell order. */
   isIndexFund?: boolean;
+  /** REITs/InvITs: payout per unit each quarter, in ₹ (demo assumption). */
+  payoutPerUnit?: number;
 }
 
 export type PayoutMode = "off" | "interest" | "interest_and_principal";

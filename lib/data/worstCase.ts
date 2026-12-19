@@ -51,6 +51,18 @@ export const WORST_PORTFOLIO: DemoHolding[] = [
     kind: "reit",
     units: 0, // everything sold: zero units, ₹0
     price: 389.1,
+    payoutPerUnit: 5.5,
+  },
+  {
+    ...base,
+    id: "w4b",
+    name: "National Highways Infra Trust (InvIT) Units Series II",
+    nameHi: "नेशनल हाईवेज़ इन्फ्रा ट्रस्ट (InvIT) यूनिट्स सीरीज़ II",
+    short: "NHIT",
+    kind: "invit", // payout bigger than a quarter's interest on a small loan
+    units: 125000,
+    price: 131.6,
+    payoutPerUnit: 2.85,
   },
   {
     ...base,

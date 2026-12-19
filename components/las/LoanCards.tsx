@@ -8,6 +8,7 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   BadgeIndianRupee,
+  Coins,
   Lock,
   OctagonAlert,
   Percent,
@@ -21,6 +22,9 @@ import { DEMO_BANK } from "@/lib/data/portfolio";
 import {
   accrue,
   balanceHistory,
+  creditTotal,
+  nextPayoutDate,
+  payoutHoldings,
   callLimit,
   daysBetween,
   cushion,
@@ -310,7 +314,12 @@ export function InterestCard() {
     [t("int.sofar"), formatINR(sofar)],
     [t("int.next"), t("int.nextValue", { date: fmt(next), amount: formatINR(nextAmount) })],
     [t("int.rate"), t("int.rateValue", { rate: formatPct(CONFIG.annualRate, 1) })],
-    [t("int.from"), `${DEMO_BANK.name} ${DEMO_BANK.masked}`],
+    [
+      t("int.from"),
+      creditTotal(loan.credit) > 0
+        ? t("int.fromCredit", { amount: formatINR(creditTotal(loan.credit)), bank: DEMO_BANK.name })
+        : `${DEMO_BANK.name} ${DEMO_BANK.masked}`,
+    ],
   ];
   return (
     <section className="rounded-2xl border border-border bg-card">
@@ -370,7 +379,9 @@ const TXN_ICON: Record<Txn["type"], typeof Lock> = {
   fee: BadgeIndianRupee,
   pledge: Lock,
   forced_sale: OctagonAlert,
-  payout: ArrowDownLeft,
+  payout: Coins,
+  credit_principal: ArrowDownLeft,
+  credit_refund: Coins,
 };
 
 /** Transaction history, newest first. */
@@ -388,7 +399,7 @@ export function History() {
       <ul className="divide-y divide-border px-4 pb-1">
         {rows.map((e) => {
           const Icon = TXN_ICON[e.type];
-          const sign = e.type === "withdraw" ? "+" : e.type === "repay" || e.type === "forced_sale" ? "−" : "";
+          const sign = e.type === "withdraw" ? "+" : ["repay", "forced_sale", "credit_principal"].includes(e.type) ? "−" : "";
           return (
             <li key={e.id} className="flex items-center gap-3 py-3">
               <span className="grid size-9 shrink-0 place-items-center rounded-full bg-surface-muted text-ink-muted">
@@ -396,6 +407,16 @@ export function History() {
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block text-[15px]">{t(`hist.${e.type}` as Key)}</span>
+                {/* Interest helped by payouts: show both sources, so no number is hidden. */}
+                {e.type === "interest" && (
+                  <span className="tabular block text-[13px] text-ink-muted">
+                    {!e.fromCredit
+                      ? t("hist.fromBank")
+                      : e.amount - e.fromCredit < 0.005
+                        ? t("hist.fromCredit")
+                        : t("hist.split", { credit: formatINR(e.fromCredit, 2), bank: formatINR(e.amount - e.fromCredit, 2) })}
+                  </span>
+                )}
                 {e.type === "forced_sale" && e.holdingId && (
                   <span className="block text-[13px] text-ink-muted">
                     {t("hist.soldNote", {
@@ -429,6 +450,7 @@ export function DemoControls() {
   const moveMarket = useApp((s) => s.moveMarket);
   const resetMarket = useApp((s) => s.resetMarket);
   const advanceClock = useApp((s) => s.advanceClock);
+  const hasPayer = useApp((s) => s.loan.drawn > 0 && payoutHoldings(s.holdings, s.loan.pledgedIds).length > 0);
   const btn =
     "pressable min-h-11 rounded-full border border-border bg-card px-3.5 text-[14px] font-medium text-ink active:bg-surface-muted";
   return (
@@ -459,6 +481,11 @@ export function DemoControls() {
         <button type="button" className={btn} onClick={() => advanceClock(30)}>
           {t("demo.skip")}
         </button>
+        {hasPayer && (
+          <button type="button" className={btn} onClick={() => advanceClock(daysBetween(clock, nextPayoutDate(clock)))}>
+            {t("demo.skipPayout")}
+          </button>
+        )}
       </div>
     </section>
   );

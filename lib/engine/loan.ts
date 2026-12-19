@@ -18,8 +18,8 @@ export interface LedgerEntry {
   amount: number;
 }
 
-/** Entries that change what is owed: withdrawals add; repayments and forced sales reduce. */
-const SIGN: Record<string, number> = { withdraw: 1, repay: -1, forced_sale: -1 };
+/** Entries that change what is owed: withdrawals add; repayments, forced sales and swept credit reduce. */
+const SIGN: Record<string, number> = { withdraw: 1, repay: -1, forced_sale: -1, credit_principal: -1 };
 
 /** Drawn balance over time, one point per date that changed it (same-day entries merged). */
 export function balanceHistory(ledger: readonly LedgerEntry[]): BalancePoint[] {

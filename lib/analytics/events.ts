@@ -16,6 +16,7 @@ export type EventName =
   | "forced_sale"
   | "sell_order_set"
   | "sell_order_changed"
+  | "payout_mode_set"
   | "help_requested";
 
 export interface AnalyticsEvent {

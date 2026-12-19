@@ -11,3 +11,4 @@ export * from "./redeemVsBorrow";
 export * from "./replay";
 export * from "./loan";
 export * from "./marginCall";
+export * from "./payouts";

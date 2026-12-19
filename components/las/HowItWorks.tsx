@@ -18,6 +18,7 @@ export function HowItWorksSheet({ open, onOpenChange }: { open: boolean; onOpenC
     ["hiw.fee", t("hiw.feeValue", { fee: formatINR(CONFIG.processingFee) })],
     ["hiw.cushion", t("hiw.cushionValue")],
     ["hiw.alerts", t("hiw.alertsValue", { amber: formatPct(CONFIG.alert.amber), red: formatPct(CONFIG.alert.red) })],
+    ["hiw.payouts", t("hiw.payoutsValue")],
     ["hiw.cure", t("hiw.cureValue", { days: CONFIG.cureDays })],
   ];
   return (

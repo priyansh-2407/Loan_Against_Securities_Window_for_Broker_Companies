@@ -9,11 +9,9 @@ import type { AnalyticsEvent, EventName } from "@/lib/analytics/events";
 import { DEMO_PORTFOLIO, type DemoHolding } from "@/lib/data/portfolio";
 import {
   addDays,
+  advanceLoan,
   callLimit,
-  cureDeadline,
-  debitDatesBetween,
-  interestDue,
-  planForcedSale,
+  closeOut,
   type CreditBucket,
   type PayoutMode,
 } from "@/lib/engine";
@@ -24,12 +22,14 @@ export type CheckAnswer = "fixed" | "dont_know" | "add_or_sell" | "lender_takes_
 export interface Txn {
   id: string;
   date: string;
-  type: "withdraw" | "repay" | "interest" | "fee" | "payout" | "forced_sale" | "pledge";
+  type: "withdraw" | "repay" | "interest" | "fee" | "payout" | "forced_sale" | "pledge" | "credit_principal" | "credit_refund";
   amount: number;
   note?: string;
   /** For forced sales: which holding and how many units the lender sold. */
   holdingId?: string;
   units?: number;
+  /** For interest: the part paid from payout credit (the rest came from the bank). */
+  fromCredit?: number;
 }
 
 export interface LoanState {
@@ -79,6 +79,8 @@ interface State {
   resetMarket: () => void;
   /** Demo: move the simulated clock forward, debiting interest on each 1st of the month passed. */
   advanceClock: (days: number) => void;
+  /** How REIT/InvIT payouts are used (F7). Credit already collected still goes to interest. */
+  setPayoutMode: (mode: PayoutMode) => void;
   /**
    * Start or clear the margin call after anything that moves the loan or the collateral.
    * Starts the 7-day clock the first time the loan goes above the margin-call limit.
@@ -188,7 +190,12 @@ export const useApp = create<State>()(
             ...s.loan.ledger,
             { id: `r${s.loan.ledger.length + 1}`, date: s.clock, type: "repay", amount: paid },
           ];
-          return { loan: { ...s.loan, drawn: Math.max(0, s.loan.drawn - paid), ledger } };
+          const drawn = Math.max(0, s.loan.drawn - paid);
+          if (drawn > 0) return { loan: { ...s.loan, drawn, ledger } };
+          // Fully repaid: settle interest to date (credit first) and refund leftover credit.
+          const { entries } = closeOut(ledger, s.loan.lastDebitDate, s.clock, s.loan.credit);
+          for (const e of entries) ledger.push({ ...e, id: `c${ledger.length + 1}` });
+          return { loan: { ...s.loan, drawn: 0, ledger, credit: [], lastDebitDate: s.clock } };
         });
         get().syncMarginCall();
       },
@@ -220,48 +227,33 @@ export const useApp = create<State>()(
           set({ loan: { ...loan, marginCallStart: null } });
         }
       },
+      // Everything that happens as days pass (sale, payouts, interest) is decided by the engine.
       advanceClock: (days) => {
         const s = get();
         const to = addDays(s.clock, days);
-        let { holdings } = s;
-        let loan = { ...s.loan, ledger: [...s.loan.ledger] };
-        let sold: { total: number; uncovered: number; date: string } | null = null;
-
-        // 1. Cure window over and still in a margin call → the lender sells, in the user's order,
-        //    only what's needed (at today's prices; the demo market doesn't move while time skips).
-        if (loan.marginCallStart) {
-          const deadline = cureDeadline(loan.marginCallStart);
-          if (deadline <= to && loan.drawn - callLimit(holdings, loan.pledgedIds) > 0.005) {
-            const plan = planForcedSale(holdings, loan.sellOrder, loan.pledgedIds, loan.drawn);
-            for (const sale of plan.sales) {
-              loan.ledger.push({
-                id: `s${loan.ledger.length + 1}`,
-                date: deadline,
-                type: "forced_sale",
-                amount: sale.proceeds,
-                holdingId: sale.holdingId,
-                units: sale.units,
-              });
-            }
-            holdings = plan.holdingsAfter as typeof holdings;
-            loan = { ...loan, drawn: plan.loanAfter, marginCallStart: null };
-            sold = { total: plan.totalProceeds, uncovered: plan.uncovered, date: deadline };
-          }
-        }
-
-        // 2. Monthly interest debits for each 1st of the month passed (after any sale, by date).
-        const ledger = loan.ledger;
-        let since = loan.lastDebitDate;
-        if (since) {
-          for (const d of debitDatesBetween(s.clock, to)) {
-            const due = interestDue(ledger, since, d);
-            if (due > 0) ledger.push({ id: `i${ledger.length + 1}`, date: d, type: "interest", amount: due });
-            since = d;
-          }
-        }
-        set({ clock: to, holdings, loan: { ...loan, ledger, lastDebitDate: since } });
-        if (sold) get().track("forced_sale", { total: Math.round(sold.total), uncovered: Math.round(sold.uncovered) });
+        const r = advanceLoan({ holdings: s.holdings, ...s.loan }, s.clock, to);
+        const ledger: Txn[] = [...s.loan.ledger];
+        for (const e of r.entries) ledger.push({ ...e, id: `t${ledger.length + 1}` });
+        set({
+          clock: to,
+          holdings: r.holdings,
+          loan: {
+            ...s.loan,
+            drawn: r.drawn,
+            credit: r.credit,
+            marginCallStart: r.marginCallStart,
+            lastDebitDate: r.lastDebitDate,
+            ledger,
+          },
+        });
+        if (r.sold) get().track("forced_sale", { total: Math.round(r.sold.total), uncovered: Math.round(r.sold.uncovered) });
         get().syncMarginCall();
+      },
+      setPayoutMode: (mode) => {
+        const from = get().loan.payoutMode;
+        if (from === mode) return;
+        set((s) => ({ loan: { ...s.loan, payoutMode: mode } }));
+        get().track("payout_mode_set", { mode, from });
       },
       track: (name, props) =>
         set((s) => ({ events: [...s.events, { name, props, session: s.session, ts: Date.now() }].slice(-2000) })),
@@ -270,13 +262,20 @@ export const useApp = create<State>()(
     }),
     {
       name: "las-demo",
-      version: 2,
+      version: 3,
       // v1 → v2: interest debits need a start date; use the first withdrawal.
       migrate: (persisted, version) => {
         const st = persisted as Partial<State>;
         if (version < 2 && st.loan) {
           const first = st.loan.ledger.find((e) => e.type === "withdraw");
           st.loan = { ...st.loan, lastDebitDate: st.loan.lastDebitDate ?? first?.date ?? null };
+        }
+        // v2 → v3: saved holdings didn't carry payouts per unit yet.
+        if (version < 3 && st.holdings) {
+          st.holdings = st.holdings.map((h) => ({
+            ...h,
+            payoutPerUnit: h.payoutPerUnit ?? DEMO_PORTFOLIO.find((d) => d.id === h.id)?.payoutPerUnit,
+          }));
         }
         return st as State;
       },

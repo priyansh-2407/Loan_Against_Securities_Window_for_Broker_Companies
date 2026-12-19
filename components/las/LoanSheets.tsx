@@ -15,6 +15,7 @@ import { Sheet } from "@/components/las/Sheet";
 import { DEMO_BANK } from "@/lib/data/portfolio";
 import {
   callLimit,
+  closeOut,
   cushion,
   formatINR,
   formatINRShort,
@@ -41,6 +42,7 @@ export function RepaySheet({
   const loan = useApp((s) => s.loan);
   const repay = useApp((s) => s.repay);
   const track = useApp((s) => s.track);
+  const clock = useApp((s) => s.clock);
   // Cushion and "back to 25%" are measured against the margin-call limit.
   const callLim = callLimit(holdings, loan.pledgedIds);
   const drawn = loan.drawn;
@@ -50,12 +52,18 @@ export function RepaySheet({
   const [amount, setAmount] = useState(0);
   const over = amount > drawn;
   const valid = amount > 0 && !over;
+  // Repaying everything closes the loan: interest to date is settled and leftover credit refunded.
+  const closing = valid && amount === drawn ? closeOut(loan.ledger, loan.lastDebitDate, clock, loan.credit) : null;
 
   const confirm = () => {
     const after = drawn - amount;
     repay(amount);
     track("fix_action", { fix: "repay", amount, source });
-    toast.success(t("repay.done", { amount: formatINR(amount), pct: formatPct(Math.max(0, cushion(after, callLim))) }));
+    toast.success(
+      closing
+        ? t("repay.closed")
+        : t("repay.done", { amount: formatINR(amount), pct: formatPct(Math.max(0, cushion(after, callLim))) }),
+    );
     setAmount(0);
     onOpenChange(false);
   };
@@ -104,9 +112,18 @@ export function RepaySheet({
             {t("repay.all", { amount: formatINRShort(drawn) })}
           </Chip>
         </div>
-        <div className="rounded-2xl border border-border p-4">
-          <CushionBar used={valid ? drawn - amount : drawn} limit={callLim} />
-        </div>
+        {!closing && (
+          <div className="rounded-2xl border border-border p-4">
+            <CushionBar used={valid ? drawn - amount : drawn} limit={callLim} />
+          </div>
+        )}
+        {closing && (closing.due > 0 || closing.refund > 0) && (
+          <p className="tabular text-[14px]">
+            {closing.due > 0 && t("repay.closeInterest", { amount: formatINR(closing.due, 2) })}{" "}
+            {closing.fromCredit > 0 && t(closing.fromCredit >= closing.due ? "repay.closeAllCredit" : "repay.closeCredit", { amount: formatINR(closing.fromCredit, 2) })}{" "}
+            {closing.refund > 0 && t("repay.closeRefund", { amount: formatINR(closing.refund, 2) })}
+          </p>
+        )}
         <p className="text-[14px] text-ink-muted">{t("repay.from", { bank: `${DEMO_BANK.name} ${DEMO_BANK.masked}` })}</p>
         <Button disabled={!valid} onClick={confirm}>
           {valid ? t("repay.cta", { amount: formatINR(amount) }) : t("dash.act.repay")}
