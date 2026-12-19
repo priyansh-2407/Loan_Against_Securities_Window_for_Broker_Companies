@@ -24,6 +24,8 @@ import {
   planForcedSale,
   repayToSafe,
   stress,
+  formatShortfall,
+  formatShortfallShort,
 } from "@/lib/engine";
 import { useT } from "@/lib/i18n";
 import { useApp, useCollateral, useLoanConfig } from "@/lib/state/store";
@@ -101,12 +103,12 @@ export function RepaySheet({
         <div className="flex flex-wrap gap-2">
           {endCall > 0 && endCall < toSafe && (
             <Chip active={amount === endCall} onClick={() => setAmount(endCall)}>
-              {t("repay.endCall", { amount: formatINRShort(endCall) })}
+              {t("repay.endCall", { amount: formatShortfallShort(endCall) })}
             </Chip>
           )}
           {toSafe > 0 && toSafe < drawn && (
             <Chip active={amount === toSafe} onClick={() => setAmount(toSafe)}>
-              {t("repay.toSafe", { target: formatPct(cfg.band.green), amount: formatINRShort(toSafe) })}
+              {t("repay.toSafe", { target: formatPct(cfg.band.green), amount: formatShortfallShort(toSafe) })}
             </Chip>
           )}
           <Chip active={amount === drawn} onClick={() => setAmount(drawn)}>
@@ -222,7 +224,7 @@ export function SaleSheet({
               </ol>
               {plan.uncovered > 0 && (
                 <p className="mt-2 rounded-xl bg-risk-tint px-3 py-2.5 text-[0.875rem] text-risk">
-                  {t("sale.uncovered", { amount: formatINR(plan.uncovered) })}
+                  {t("sale.uncovered", { amount: formatShortfall(plan.uncovered) })}
                 </p>
               )}
             </>

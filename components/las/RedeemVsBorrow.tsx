@@ -13,7 +13,8 @@ import { formatINR, formatPct, holdingValue, redeemVsBorrow } from "@/lib/engine
 import { useT } from "@/lib/i18n";
 import { useApp } from "@/lib/state/store";
 
-const MONTHS = [3, 6, 12, 24];
+/** Never longer than the loan itself (12 months). */
+const MONTHS = [3, 6, 9, 12].filter((m) => m <= CONFIG.termMonths);
 
 /** Holdings you could sell to raise cash: anything with a value except F&O. */
 function sellable(holdings: DemoHolding[]) {
@@ -112,7 +113,7 @@ function Body({
     r.breakevenCertainMonths === 0
       ? t("rvb.v.certainNever")
       : r.certainBeyondHorizon
-        ? t("rvb.v.certainLong")
+        ? t("rvb.v.certainLong", { n: CONFIG.termMonths })
         : t("rvb.v.certain", { n: r.breakevenCertainMonths });
   // Growth is uncertain, so it is judged only at the chosen duration (see engine comment).
   const gap = { n: months, rate, gap: formatINR(Math.abs(r.withGrowthGap)) };

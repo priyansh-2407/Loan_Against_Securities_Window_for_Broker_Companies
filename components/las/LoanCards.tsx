@@ -32,7 +32,6 @@ import {
   cushionBand,
   eligibleLimit,
   formatINR,
-  formatINRShort,
   formatPct,
   loanToValue,
   marginCall,
@@ -42,6 +41,10 @@ import {
   type AlertTier,
   type Band,
   type Holding,
+  formatLimit,
+  formatLimitShort,
+  roundShort,
+  formatShortfall,
 } from "@/lib/engine";
 import { useFormatDate, useT, type Key } from "@/lib/i18n";
 import { useApp, useCollateral, useLoanConfig, type Txn } from "@/lib/state/store";
@@ -93,8 +96,8 @@ export function AlertCard({
     repay: formatINR(repay),
     target: formatPct(cfg.band.green),
     drawn: formatINR(drawn),
-    limit: formatINR(Math.floor(limit)),
-    shortfall: formatINR(shortfall),
+    limit: formatLimit(limit),
+    shortfall: formatShortfall(shortfall),
   };
   const key = isCall ? "call" : tier;
   return (
@@ -189,7 +192,7 @@ export function WhatIf({ onSeeSale }: { onSeeSale: (falls: Record<string, number
   const anyFall = pledged.some((h) => pctOf(h.id) > 0);
   const verdict =
     s.tierAfter === "margin_call"
-      ? t("whatif.call", { amount: formatINR(s.shortfall) })
+      ? t("whatif.call", { amount: formatShortfall(s.shortfall) })
       : t(`whatif.${s.tierAfter !== "none" ? s.tierAfter : band === "green" ? "ok" : "thin"}` as Key, { warn: formatPct(cfg.alert.amber), red: formatPct(cfg.band.amber) });
   // Box colour follows the cushion band, so the two never disagree.
   const { text, tint, Icon } = TONE[s.tierAfter === "margin_call" ? "red" : band];
@@ -288,8 +291,8 @@ export function WhatIf({ onSeeSale }: { onSeeSale: (falls: Record<string, number
 
           <p className="tabular mt-3 text-[0.8125rem] text-ink-muted">
             {t("whatif.numbers", {
-              limit: formatINRShort(s.limitAfter),
-              was: formatINRShort(s.limitBefore),
+              limit: formatLimitShort(s.limitAfter),
+              was: formatLimitShort(s.limitBefore),
               ltv: formatPct(ltvAfter),
               max: formatPct(ltvMax),
             })}
@@ -578,7 +581,7 @@ export function useLoanNumbers() {
   const limit = eligibleLimit(holdings, loan.pledgedIds);
   const callLim = callLimit(holdings, loan.pledgedIds);
   const { inCall, shortfall } = marginCall(loan.drawn, callLim, limit, loan.marginCallStart !== null);
-  return { limit, callLim, drawn: loan.drawn, available: Math.max(0, limit - loan.drawn), inCall, shortfall: Math.ceil(shortfall) };
+  return { limit, callLim, drawn: loan.drawn, available: Math.max(0, limit - loan.drawn), inCall, shortfall: roundShort(shortfall) };
 }
 
 /** After a forced sale: say plainly what the lender sold and when (shown for 30 days). */

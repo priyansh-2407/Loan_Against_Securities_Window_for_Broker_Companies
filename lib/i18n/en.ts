@@ -234,7 +234,7 @@ export const en = {
   "rvb.feePaid": "Already paid",
   "rvb.total": "Cost of borrowing",
   "rvb.v.certain": "Counting only fixed costs, borrowing costs less if you repay within about {n} months.",
-  "rvb.v.certainLong": "Counting only fixed costs, borrowing costs less even over 5 years.",
+  "rvb.v.certainLong": "Counting only fixed costs, borrowing costs less for the whole {n}-month loan.",
   "rvb.v.certainNever": "Counting only fixed costs, selling costs less: there's little exit load or tax to save.",
   "rvb.v.growthBorrow": "Over {n} months, if it grows about {rate} a year (not guaranteed), borrowing costs about {gap} less.",
   "rvb.v.growthSell": "Over {n} months, even if it grows about {rate} a year, selling costs about {gap} less.",
@@ -659,6 +659,9 @@ export const en = {
   "wd.risk.body": "If your pledged investments fall {pct}, a margin call starts and you'd have 7 days to repay or pledge more.",
   "wd.risk.safer": "Take {amount} instead",
   "wd.risk.go": "Continue with {amount}",
+  "pledge.otp.wait": "Resend OTP in {s}s",
+  "pledge.otp.resend": "Resend OTP",
+  "pledge.otp.resent": "OTP sent again. In this demo it's still {otp}.",
 };
 
 export type Key = keyof typeof en;

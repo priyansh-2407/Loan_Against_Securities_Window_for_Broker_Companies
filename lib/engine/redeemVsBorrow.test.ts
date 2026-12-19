@@ -86,3 +86,9 @@ describe("why the tax is ₹0", () => {
   it("held under a year: taxed, so no reason needed", () =>
     expect(zeroTaxReason(held(142.1, "2026-08-12"), 205704, "2026-12-20")).toBeNull());
 });
+
+it("never compares past the 12-month loan term, even when borrowing would stay cheaper for longer", () => {
+  // Big short-term gain: ₹2,00,000 bought for ₹50,000 → tax ₹30,000 + exit load ₹2,000. Interest is ₹1,750 a month + ₹999.
+  const r = redeemVsBorrow({ amount: 200000, months: 12, holding: mk("g", "equity_mf", 1000, 200, { avgCost: 50, buyDate: "2026-06-01" }), today: "2026-12-20" });
+  expect([r.breakevenCertainMonths, r.certainBeyondHorizon]).toEqual([12, true]);
+});

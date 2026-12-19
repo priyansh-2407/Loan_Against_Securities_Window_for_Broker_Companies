@@ -28,6 +28,8 @@ import {
   portfolioGain,
   repayToSafe,
   pledgeSplit,
+  formatLimit,
+  formatShortfall,
 } from "@/lib/engine";
 import { useT, type Key } from "@/lib/i18n";
 import { useApp, useLoanConfig } from "@/lib/state/store";
@@ -222,7 +224,7 @@ function NextStep() {
 
   if (showOffer) {
     return (
-      <Card Icon={Sparkle} eyebrow={t("home.offer.eyebrow")} title={t("home.offer.title", { limit: formatINR(Math.floor(offer)) })} body={t("home.offer.body")}>
+      <Card Icon={Sparkle} eyebrow={t("home.offer.eyebrow")} title={t("home.offer.title", { limit: formatLimit(offer) })} body={t("home.offer.body")}>
         <ButtonLink href={tutorial ? "/eligibility" : "/onboarding"} onClick={() => track("borrow_tapped", { from: "home_offer" })} className="mt-4">
           {tutorial ? t("home.offer.ctaReturning") : t("home.offer.cta")}
           <ArrowRight aria-hidden size={18} />
@@ -234,7 +236,7 @@ function NextStep() {
 
   if (drawn <= 0) {
     return (
-      <Card Icon={HandCoins} eyebrow={t("home.ready.eyebrow")} title={t("home.ready.title", { limit: formatINR(Math.floor(loanLimit)) })} body={t("home.ready.body")}>
+      <Card Icon={HandCoins} eyebrow={t("home.ready.eyebrow")} title={t("home.ready.title", { limit: formatLimit(loanLimit) })} body={t("home.ready.body")}>
         <ButtonLink href="/loan" variant="secondary" className="mt-4">
           {t("home.loan.cta")}
         </ButtonLink>
@@ -251,8 +253,8 @@ function NextStep() {
       drawn: formatINR(drawn),
       repay: formatINR(Math.min(drawn, repayToSafe(drawn, callLim, cfg.band.green))),
       target: formatPct(cfg.band.green),
-      limit: formatINR(Math.floor(loanLimit)),
-      shortfall: formatINR(shortfall),
+      limit: formatLimit(loanLimit),
+      shortfall: formatShortfall(shortfall),
     };
     return (
       <Card
@@ -275,7 +277,7 @@ function NextStep() {
     <Card
       Icon={safe ? ShieldCheck : TriangleAlert}
       tone={safe ? "safe" : "thin"}
-      eyebrow={t(safe ? "home.loan.eyebrow" : "home.loan.thin")} title={t("home.loan.title", { amount: formatINR(drawn) })} body={available >= 1 ? t("home.loan.body", { amount: formatINR(Math.floor(available)) }) : t("home.loan.full")}>
+      eyebrow={t(safe ? "home.loan.eyebrow" : "home.loan.thin")} title={t("home.loan.title", { amount: formatINR(drawn) })} body={available >= 1 ? t("home.loan.body", { amount: formatLimit(available) }) : t("home.loan.full")}>
       <div className="mt-4">
         <CushionBar used={drawn} limit={callLim} />
       </div>

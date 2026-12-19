@@ -24,7 +24,16 @@ import { LoanTimeline } from "@/components/las/LoanTimeline";
 import { SafetyMeter } from "@/components/las/SafetyMeter";
 import { PayoutCard } from "@/components/las/PayoutCredit";
 import { Hydrated } from "@/components/las/Providers";
-import { alertTier, cureDaysLeft, cushion, formatINRShort, pledgeMorePotential, repayToSafe } from "@/lib/engine";
+import {
+  alertTier,
+  cureDaysLeft,
+  cushion,
+  formatINRShort,
+  pledgeMorePotential,
+  repayToSafe,
+  formatLimitShort,
+  formatShortfallShort,
+} from "@/lib/engine";
 import { useT } from "@/lib/i18n";
 import { useApp, useLoanConfig } from "@/lib/state/store";
 
@@ -99,12 +108,12 @@ function Dashboard() {
             onClick={() => openRepay("alert")}
             className={`${fixBtn} ${tier === "margin_call" ? "border border-primary bg-card text-primary" : "bg-primary text-on-primary"}`}
           >
-            {t("fix.repay", { amount: formatINRShort(repayAmount) })}
+            {t("fix.repay", { amount: formatShortfallShort(repayAmount) })}
           </button>
         )}
         {more.ids.length > 0 && (
           <button type="button" onClick={() => pledgeMore("alert")} className={`${fixBtn} border border-primary bg-card text-primary`}>
-            {t("fix.pledgeAdds", { amount: formatINRShort(more.adds) })}
+            {t("fix.pledgeAdds", { amount: formatLimitShort(more.adds) })}
           </button>
         )}
         <button type="button" onClick={() => seeSale("alert")} className={`${fixBtn} border border-border bg-card text-ink`}>
@@ -124,7 +133,7 @@ function Dashboard() {
           ].map(([k, v]) => (
             <div key={k as string} className="px-1">
               <dt className="text-[0.8125rem] text-hero-muted">{k}</dt>
-              <dd className="tabular text-[1.0625rem] font-semibold">{formatINRShort(v as number)}</dd>
+              <dd className="tabular text-[1.0625rem] font-semibold">{k === t("dash.drawn") ? formatINRShort(v as number) : formatLimitShort(v as number)}</dd>
             </div>
           ))}
         </dl>

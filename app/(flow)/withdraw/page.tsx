@@ -36,6 +36,9 @@ import {
   termStart,
   validateWithdraw,
   needsRiskConfirm,
+  roundLimit,
+  formatLimit,
+  formatLimitShort,
 } from "@/lib/engine";
 import { useFormatDate, useT, type Key } from "@/lib/i18n";
 import { Sheet } from "@/components/las/Sheet";
@@ -69,7 +72,7 @@ function Withdraw() {
   const cfg = useLoanConfig();
   // Fixed when the flow opens, so the done screen still shows the right "before" numbers.
   const [drawnBefore] = useState(loan.drawn);
-  const available = Math.max(0, Math.floor(limit - drawnBefore));
+  const available = Math.max(0, roundLimit(limit - drawnBefore));
   const [amount, setAmount] = useState(0);
   const [phase, setPhase] = useState<Phase>("amount");
 
@@ -230,7 +233,7 @@ function AmountStep({
                 onClick={() => setAmount(safeMax)}
                 className="pressable tabular min-h-11 shrink-0 rounded-full border border-primary px-3 text-[0.875rem] font-medium text-primary active:bg-primary-tint"
               >
-                {t("wd.safeFixCta", { amount: formatINRShort(safeMax) })}
+                {t("wd.safeFixCta", { amount: formatLimitShort(safeMax) })}
               </button>
             </div>
           )}
@@ -395,7 +398,7 @@ function LimitUsed({ limit, drawn, callLim, available }: { limit: number; drawn:
           {(
             [
               // Floored like "available", so the three rows always add up.
-              ["wd.full.limit", Math.floor(limit)],
+              ["wd.full.limit", roundLimit(limit)],
               ["wd.full.used", drawn],
               ["wd.full.left", available],
             ] as const
@@ -409,11 +412,11 @@ function LimitUsed({ limit, drawn, callLim, available }: { limit: number; drawn:
         <p className="text-[0.9375rem] leading-snug">{t("wd.full.buffer", { pct: formatPct(Math.max(0, cushion(drawn, callLim))) })}</p>
         <p className="text-[0.9375rem] leading-snug text-ink-muted">
           {more.ids.length > 0
-            ? t("wd.full.how", { adds: formatINR(more.adds) })
+            ? t("wd.full.how", { adds: formatLimit(more.adds) })
             : t("wd.full.howRepay")}
         </p>
         <div className="mt-2 flex flex-col gap-2.5">
-          {more.ids.length > 0 && <ButtonLink href="/pledge">{t("wd.full.pledge", { adds: formatINRShort(more.adds) })}</ButtonLink>}
+          {more.ids.length > 0 && <ButtonLink href="/pledge">{t("wd.full.pledge", { adds: formatLimitShort(more.adds) })}</ButtonLink>}
           <ButtonLink href="/loan" variant={more.ids.length > 0 ? "secondary" : "primary"}>
             {t("wd.full.cta")}
           </ButtonLink>

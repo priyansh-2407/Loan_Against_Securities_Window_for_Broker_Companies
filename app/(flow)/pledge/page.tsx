@@ -10,6 +10,7 @@
 import { Check, CircleCheck, Lock, PiggyBank } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/las/Button";
 import { CoachMark } from "@/components/las/CoachMark";
 import { FlowBar, StickyFooter } from "@/components/las/Chrome";
@@ -33,6 +34,9 @@ import {
   suggestReserve,
   cushion,
   safeWithdrawMax,
+  roundLimit,
+  formatLimit,
+  formatShortfall,
 } from "@/lib/engine";
 import type { DemoHolding } from "@/lib/data/portfolio";
 import { useT } from "@/lib/i18n";
@@ -370,7 +374,7 @@ function SelectStep({
       <StickyFooter screen="pledge_select">
         <div className="flex items-baseline justify-between px-1">
           <span className="text-[0.9375rem] text-ink-muted">{t("pledge.select.limit")}</span>
-          <span className="tabular text-[1.375rem] font-semibold">{formatINR(Math.floor(limit))}</span>
+          <span className="tabular text-[1.375rem] font-semibold">{formatLimit(limit)}</span>
         </div>
         {adding && addsToLimit > 0 && (
           <p className="tabular -mt-1 px-1 text-right text-[0.875rem] font-medium text-safe">
@@ -522,7 +526,7 @@ function ReviewStep({
         <h1 className="text-[1.5rem] font-semibold leading-tight">{t("pledge.review.title")}</h1>
         <section className="rounded-2xl border border-border bg-card p-5 text-center">
           <p className="text-[0.9375rem] text-ink-muted">{t("pledge.review.limit")}</p>
-          <p className="tabular text-[2.25rem] font-semibold leading-tight tracking-tight">{formatINR(Math.floor(limit))}</p>
+          <p className="tabular text-[2.25rem] font-semibold leading-tight tracking-tight">{formatLimit(limit)}</p>
         </section>
         <dl className="divide-y divide-border rounded-2xl border border-border bg-card">
           {rows.map(([k, v]) => (
@@ -558,6 +562,9 @@ function ReviewStep({
   );
 }
 
+/** Seconds before an OTP can be sent again. */
+const OTP_WAIT = 30;
+
 function OtpStep({ coach, onConfirm }: { coach: boolean; onConfirm: () => void }) {
   const t = useT();
   const [code, setCode] = useState("");
@@ -565,6 +572,13 @@ function OtpStep({ coach, onConfirm }: { coach: boolean; onConfirm: () => void }
   const [focused, setFocused] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const demo = CONFIG.demoOtp;
+  // "Resend" opens after 30 seconds, as real OTP screens do.
+  const [wait, setWait] = useState(OTP_WAIT);
+  useEffect(() => {
+    if (wait <= 0) return;
+    const id = setTimeout(() => setWait(wait - 1), 1000);
+    return () => clearTimeout(id);
+  }, [wait]);
 
   const submit = () => {
     if (code === demo) onConfirm();
@@ -650,6 +664,20 @@ function OtpStep({ coach, onConfirm }: { coach: boolean; onConfirm: () => void }
               {t("pledge.otp.fill")}
             </button>
           </div>
+          <button
+            type="button"
+            disabled={wait > 0}
+            onClick={() => {
+              setCode("");
+              setWrong(false);
+              setWait(OTP_WAIT);
+              toast.success(t("pledge.otp.resent", { otp: demo }));
+              inputRef.current?.focus();
+            }}
+            className="pressable tabular min-h-11 self-start rounded-full px-1 text-[0.9375rem] font-medium text-primary disabled:text-ink-muted"
+          >
+            {wait > 0 ? t("pledge.otp.wait", { s: wait }) : t("pledge.otp.resend")}
+          </button>
         </div>
         <StickyFooter screen="pledge_otp">
           <CoachMark show={coach && code.length === 6} label={t("coach.tapNext")}>
@@ -675,11 +703,11 @@ function DoneStep({ selected, limit, wasInCall }: { selected: string[]; limit: n
   const cfg = useLoanConfig();
   const callLim = callLimit(useCollateral(), selected);
   // Lead with what they can borrow and stay green, not the full limit: 47% of interviewees would take more than they need.
-  const safe = Math.min(Math.floor(limit), safeWithdrawMax(0, callLim, cfg));
+  const safe = Math.min(roundLimit(limit), safeWithdrawMax(0, callLim, cfg));
   const vars = {
     drawn: formatINR(drawn),
-    left: formatINR(Math.max(0, Math.floor(limit - drawn))),
-    short: formatINR(Math.max(0, Math.ceil(drawn - limit))),
+    left: formatLimit(Math.max(0, limit - drawn)),
+    short: formatShortfall(Math.max(0, drawn - limit)),
   };
 
   return (
@@ -688,10 +716,10 @@ function DoneStep({ selected, limit, wasInCall }: { selected: string[]; limit: n
         <PlantArt done className="w-full max-w-60" />
         <h1 className="mt-2 text-[1.5rem] font-semibold">{t(owes ? "pledge.more.done" : "pledge.done.title")}</h1>
         <p className="text-[0.9375rem] text-ink-muted">{t(owes ? "pledge.more.doneLimit" : "pledge.done.safe")}</p>
-        <p className="tabular text-[2.5rem] font-semibold leading-tight tracking-tight">{formatINR(owes ? Math.floor(limit) : safe)}</p>
+        <p className="tabular text-[2.5rem] font-semibold leading-tight tracking-tight">{formatLimit(owes ? limit : safe)}</p>
         <p className="max-w-80 text-[0.9375rem] text-ink-muted">{owes ? t(inCall ? "pledge.more.doneShort" : wasInCall ? "pledge.more.doneCured" : "pledge.more.doneOwe", vars) : t("pledge.done.safeBody", { pct: formatPct(cfg.band.green) })}</p>
         {!owes && (
-          <p className="tabular max-w-80 text-[0.875rem] text-ink-muted">{t("pledge.done.full", { limit: formatINR(Math.floor(limit)), pct: formatPct(Math.max(0, cushion(limit, callLim))) })}</p>
+          <p className="tabular max-w-80 text-[0.875rem] text-ink-muted">{t("pledge.done.full", { limit: formatLimit(limit), pct: formatPct(Math.max(0, cushion(limit, callLim))) })}</p>
         )}
       </div>
       <section className="mx-5 mt-6 rounded-2xl border border-border bg-card p-4">

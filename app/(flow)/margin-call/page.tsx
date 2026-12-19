@@ -16,7 +16,15 @@ import { RepaySheet, SaleSheet } from "@/components/las/LoanSheets";
 import { FreshFlow } from "@/components/las/FreshFlow";
 import { Hydrated } from "@/components/las/Providers";
 import { CONFIG } from "@/config/defaults";
-import { cureDaysLeft, cureDeadline, formatINR, formatPct, marginCallPlan } from "@/lib/engine";
+import {
+  cureDaysLeft,
+  cureDeadline,
+  formatINR,
+  formatPct,
+  marginCallPlan,
+  formatLimit,
+  formatShortfall,
+} from "@/lib/engine";
 import { useFormatDate, useT } from "@/lib/i18n";
 import { useApp, useLoanConfig } from "@/lib/state/store";
 
@@ -84,9 +92,9 @@ function MarginCall() {
             <OctagonAlert aria-hidden size={18} />
             {t("mc.title")}
           </p>
-          <h1 className="tabular mt-1 text-balance text-[1.75rem] font-semibold leading-tight">{t("mc.short", { amount: formatINR(plan.shortfall) })}</h1>
+          <h1 className="tabular mt-1 text-balance text-[1.75rem] font-semibold leading-tight">{t("mc.short", { amount: formatShortfall(plan.shortfall) })}</h1>
           <p className="mt-1.5 text-[0.9375rem] leading-snug">
-            {t("mc.why", { limit: formatINR(Math.floor(plan.limit)), drawn: formatINR(plan.drawn) })}
+            {t("mc.why", { limit: formatLimit(plan.limit), drawn: formatINR(plan.drawn) })}
           </p>
 
           {/* 7-day countdown: one segment per day, text carries the meaning */}
@@ -104,7 +112,7 @@ function MarginCall() {
         <h2 className="mt-1 text-[1.0625rem] font-semibold">{t("mc.options")}</h2>
 
         <Option icon={<ArrowDownLeft aria-hidden size={20} />} title={t("mc.repay.title")} tone="primary">
-          <p>{t("mc.repay.body", { min: formatINR(plan.shortfall), safe: formatINR(plan.repaySafe), target: formatPct(cfg.band.green) })}</p>
+          <p>{t("mc.repay.body", { min: formatShortfall(plan.shortfall), safe: formatShortfall(plan.repaySafe), target: formatPct(cfg.band.green) })}</p>
           <Button
             size="md"
             className="mt-3"
@@ -121,11 +129,11 @@ function MarginCall() {
             <>
               <p>
                 {plan.pledge.covers
-                  ? t("mc.pledge.covers", { names: pledgeNames, adds: formatINR(plan.pledge.adds) })
+                  ? t("mc.pledge.covers", { names: pledgeNames, adds: formatLimit(plan.pledge.adds) })
                   : t("mc.pledge.partial", {
                       names: pledgeNames,
-                      adds: formatINR(plan.pledge.adds),
-                      short: formatINR(plan.pledge.stillShort),
+                      adds: formatLimit(plan.pledge.adds),
+                      short: formatShortfall(plan.pledge.stillShort),
                     })}
               </p>
               <Button
@@ -154,7 +162,7 @@ function MarginCall() {
           </p>
           {plan.sale.uncovered > 0 && (
             <p className="mt-2 rounded-xl bg-risk-tint px-3 py-2 text-[0.875rem] text-risk">
-              {t("mc.nothing.uncovered", { amount: formatINR(plan.sale.uncovered) })}
+              {t("mc.nothing.uncovered", { amount: formatShortfall(plan.sale.uncovered) })}
             </p>
           )}
         </Option>

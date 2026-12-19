@@ -24,6 +24,7 @@ import {
   ltvFor,
   formatPct,
   fallAtFullLimit,
+  formatLimit,
 } from "@/lib/engine";
 import { useT, type Key } from "@/lib/i18n";
 import { useApp } from "@/lib/state/store";
@@ -58,7 +59,7 @@ function Eligibility() {
 
         <section className="rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-card)]">
           <p className="text-[0.9375rem] text-ink-muted">{t("elig.limitLabel")}</p>
-          <p className="tabular text-[2.5rem] font-semibold leading-tight tracking-tight">{formatINR(Math.floor(limit))}</p>
+          <p className="tabular text-[2.5rem] font-semibold leading-tight tracking-tight">{formatLimit(limit)}</p>
           <p className="mt-1 text-[0.875rem] text-ink-muted">{t("elig.limitSub")}</p>
           <div className="mt-4 flex items-start gap-2.5 rounded-xl bg-primary-tint p-3">
             <Info aria-hidden size={18} strokeWidth={1.75} className="mt-0.5 shrink-0 text-primary" />
@@ -139,7 +140,7 @@ function HoldingCard({ h, onEdit }: { h: DemoHolding; onEdit: () => void }) {
           {/* Two columns so crore-sized amounts never collide; amounts are never truncated. */}
           <dl className="grid grid-cols-2 gap-3">
             <Stat label={t("elig.value")} value={formatINR(holdingValue(h))} />
-            <Stat label={t("elig.canBorrow")} value={formatINR(eligibleAmount(h))} strong />
+            <Stat label={t("elig.canBorrow")} value={formatLimit(eligibleAmount(h))} strong />
           </dl>
           <p className="tabular mt-2 border-t border-border pt-2 text-[0.8125rem] text-ink-muted">
             <span className="font-medium text-ink">
@@ -228,7 +229,7 @@ function EditUnitsSheet({ holding, onClose }: { holding: DemoHolding | null; onC
         )}
         {preview && isEligible(preview) && (
           <p className="tabular mt-3 text-[0.9375rem]">
-            {t("elig.canBorrow")}: <span className="font-semibold text-safe">{formatINR(eligibleAmount(preview))}</span>
+            {t("elig.canBorrow")}: <span className="font-semibold text-safe">{formatLimit(eligibleAmount(preview))}</span>
           </p>
         )}
         <Button type="submit" disabled={!valid} className="mt-5">

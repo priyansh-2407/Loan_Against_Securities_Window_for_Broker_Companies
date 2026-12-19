@@ -20,7 +20,6 @@ import { round2 } from "./money";
 import type { AssetKind, Holding } from "./types";
 
 const EQUITY_LIKE: ReadonlySet<AssetKind> = new Set(["equity_mf", "share", "etf", "reit", "invit"]);
-const HORIZON_MONTHS = 60;
 
 export interface RvbInput {
   amount: number;
@@ -38,7 +37,7 @@ export interface RvbResult {
   borrow: { interest: number; fee: number; total: number };
   /** Borrowing is cheaper than redeeming if repaid within this many months (certain costs only). 0 = never. */
   breakevenCertainMonths: number;
-  /** True if the certain break-even reaches the 5-year horizon (we don't extrapolate further). */
+  /** True if borrowing stays cheaper for the whole loan term (nothing is compared past it). */
   certainBeyondHorizon: boolean;
   /** At the chosen duration, counting expected growth: redeem total − borrow total (> 0 = borrowing costs less). */
   withGrowthGap: number;
@@ -89,15 +88,15 @@ function borrowCost(amount: number, months: number, fee: number, cfg: Config): n
   return (amount * cfg.annualRate * months) / 12 + fee;
 }
 
-/** Largest whole month m ≤ 60 where borrowing is no dearer than redeeming. */
-function breakeven(cost: (m: number) => { borrow: number; redeem: number }): { months: number; beyond: boolean } {
+/** Largest whole month within the loan term (12) where borrowing is no dearer than redeeming. */
+function breakeven(cost: (m: number) => { borrow: number; redeem: number }, term: number): { months: number; beyond: boolean } {
   let last = 0;
-  for (let m = 1; m <= HORIZON_MONTHS; m++) {
+  for (let m = 1; m <= term; m++) {
     const c = cost(m);
     if (c.borrow <= c.redeem) last = m;
     else break;
   }
-  return { months: last, beyond: last === HORIZON_MONTHS };
+  return { months: last, beyond: last === term };
 }
 
 export function redeemVsBorrow(input: RvbInput, cfg: Config = CONFIG): RvbResult {
@@ -109,7 +108,7 @@ export function redeemVsBorrow(input: RvbInput, cfg: Config = CONFIG): RvbResult
   const growthForgone = growth(amount, yearly, months);
   const interest = (amount * cfg.annualRate * months) / 12;
 
-  const be1 = breakeven((m) => ({ borrow: borrowCost(amount, m, fee, cfg), redeem: certain }));
+  const be1 = breakeven((m) => ({ borrow: borrowCost(amount, m, fee, cfg), redeem: certain }), cfg.termMonths);
 
   const redeemTotal = certain + growthForgone;
   const borrowTotal = interest + fee;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { addDays, addMonths, daysBetween } from "./dates";
-import { formatINR, formatINRShort, formatPct } from "./money";
+import { formatINR, formatINRShort, formatPct, formatLimit, formatLimitShort, formatShortfall, formatShortfallShort } from "./money";
 
 describe("formatINR (Indian grouping)", () => {
   it.each([
@@ -37,4 +37,21 @@ describe("dates", () => {
   it("adds days across a month end", () => expect(addDays("2027-02-26", 7)).toBe("2027-03-05"));
   it("counts days between", () => expect(daysBetween("2026-04-18", "2026-12-18")).toBe(244));
   it("clamps month end: 31 Jan + 1 month → 28 Feb", () => expect(addMonths("2027-01-31", 1)).toBe("2027-02-28"));
+});
+
+describe("limits round down, shortfalls round up", () => {
+  it("limit ₹1,23,956.78 → ₹1,23,956 and ₹1.23L", () => {
+    expect(formatLimit(123956.78)).toBe("₹1,23,956");
+    expect(formatLimitShort(123956.78)).toBe("₹1.23L");
+  });
+  it("shortfall ₹43,543.20 → ₹43,544 and ₹43.6k", () => {
+    expect(formatShortfall(43543.2)).toBe("₹43,544");
+    expect(formatShortfallShort(43543.2)).toBe("₹43.6k");
+  });
+  it("floating-point dust doesn't move a whole amount: 47,999.9999999 is ₹48,000 both ways", () => {
+    expect(formatLimit(47999.9999999)).toBe("₹48,000");
+    expect(formatShortfall(48000.0000001)).toBe("₹48,000");
+    expect(formatLimitShort(230000)).toBe("₹2.3L");
+    expect(formatShortfallShort(230000)).toBe("₹2.3L");
+  });
 });
