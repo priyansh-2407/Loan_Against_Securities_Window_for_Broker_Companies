@@ -68,7 +68,7 @@ export const en = {
   "ob.check.explain1": "When markets fall, your pledged investments are worth less, so your limit falls too.",
   "ob.check.explain2": "If they fall far enough, a margin call starts. You then get 7 days to pledge more or repay a part.",
   "ob.check.explain3": "If you don't, the lender sells only enough units to cover the gap, in the order you choose.",
-  "ob.check.reassure": "We'll warn you well before this happens, and show the fix.",
+  "ob.check.reassure": "We'll warn you early when markets fall, and show the fix.",
   "ob.check.cta": "Check my limit",
   "ob.check.skip": "Skip question",
 
@@ -185,8 +185,6 @@ export const en = {
   "pledge.otp.wrong": "That OTP doesn't match. Check it and try again.",
   "pledge.otp.cta": "Confirm pledge",
   "pledge.done.title": "Your limit is ready",
-  "pledge.done.limit": "Available to withdraw",
-  "pledge.done.body": "Nothing is withdrawn yet, so you pay no interest until you take money out.",
   "pledge.done.pledged": "Pledged",
   "pledge.done.cta": "Withdraw money",
   "pledge.done.later": "Not now",
@@ -652,6 +650,9 @@ export const en = {
   "an.starRest": "Under {n} days: {early} · In a margin call now: {open}",
   "home.marginApart": "Futures margin {amount}, not included",
   "home.marginTitle": "Futures margin",
+  "pledge.done.safe": "You can borrow this and stay in the safe zone",
+  "pledge.done.safeBody": "That keeps a {pct} safety cushion. You pay no interest until you take money out.",
+  "pledge.done.full": "Your full limit is {limit}. Using all of it leaves a cushion of only {pct}.",
 };
 
 export type Key = keyof typeof en;

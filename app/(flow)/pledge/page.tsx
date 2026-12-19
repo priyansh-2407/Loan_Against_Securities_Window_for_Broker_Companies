@@ -32,10 +32,11 @@ import {
   pledgedValue,
   suggestReserve,
   cushion,
+  safeWithdrawMax,
 } from "@/lib/engine";
 import type { DemoHolding } from "@/lib/data/portfolio";
 import { useT } from "@/lib/i18n";
-import { useApp } from "@/lib/state/store";
+import { useApp, useCollateral, useLoanConfig } from "@/lib/state/store";
 
 type Phase = "select" | "order" | "review" | "otp" | "done";
 const STEP_OF: Record<Phase, number> = { select: 1, order: 2, review: 3, otp: 4, done: 4 };
@@ -671,6 +672,10 @@ function DoneStep({ selected, limit, wasInCall }: { selected: string[]; limit: n
   const drawn = useApp((s) => s.loan.drawn);
   const inCall = useApp((s) => s.loan.marginCallStart !== null);
   const owes = drawn > 0;
+  const cfg = useLoanConfig();
+  const callLim = callLimit(useCollateral(), selected);
+  // Lead with what they can borrow and stay green, not the full limit: 47% of interviewees would take more than they need.
+  const safe = Math.min(Math.floor(limit), safeWithdrawMax(0, callLim, cfg));
   const vars = {
     drawn: formatINR(drawn),
     left: formatINR(Math.max(0, Math.floor(limit - drawn))),
@@ -682,9 +687,12 @@ function DoneStep({ selected, limit, wasInCall }: { selected: string[]; limit: n
       <div className="flex flex-col items-center gap-2 px-5 pt-8 text-center">
         <PlantArt done className="w-full max-w-60" />
         <h1 className="mt-2 text-[1.5rem] font-semibold">{t(owes ? "pledge.more.done" : "pledge.done.title")}</h1>
-        <p className="text-[0.9375rem] text-ink-muted">{t(owes ? "pledge.more.doneLimit" : "pledge.done.limit")}</p>
-        <p className="tabular text-[2.5rem] font-semibold leading-tight tracking-tight">{formatINR(Math.floor(limit))}</p>
-        <p className="max-w-80 text-[0.9375rem] text-ink-muted">{owes ? t(inCall ? "pledge.more.doneShort" : wasInCall ? "pledge.more.doneCured" : "pledge.more.doneOwe", vars) : t("pledge.done.body")}</p>
+        <p className="text-[0.9375rem] text-ink-muted">{t(owes ? "pledge.more.doneLimit" : "pledge.done.safe")}</p>
+        <p className="tabular text-[2.5rem] font-semibold leading-tight tracking-tight">{formatINR(owes ? Math.floor(limit) : safe)}</p>
+        <p className="max-w-80 text-[0.9375rem] text-ink-muted">{owes ? t(inCall ? "pledge.more.doneShort" : wasInCall ? "pledge.more.doneCured" : "pledge.more.doneOwe", vars) : t("pledge.done.safeBody", { pct: formatPct(cfg.band.green) })}</p>
+        {!owes && (
+          <p className="tabular max-w-80 text-[0.875rem] text-ink-muted">{t("pledge.done.full", { limit: formatINR(Math.floor(limit)), pct: formatPct(Math.max(0, cushion(limit, callLim))) })}</p>
+        )}
       </div>
       <section className="mx-5 mt-6 rounded-2xl border border-border bg-card p-4">
         <h2 className="text-[0.875rem] font-medium text-ink-muted">{t("pledge.done.pledged")}</h2>
