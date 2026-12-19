@@ -330,7 +330,7 @@ export const en = {
   "hiw.cushionValue": "How far your investments can fall before a margin call. Green starts at 40%, or higher if what you pledged fell further in the 2020 crash. Amber is 15% to 40%, red is below 15%. One past crash is a guide, not a promise.",
   "elig.callAt": "a margin call starts after a fall of about {pct}, if you borrow it all",
   "pledge.review.call": "Margin call",
-  "pledge.review.callValue": "After a fall of about {pct} in what you pledge, if you borrow it all",
+  "pledge.review.callValue": "If your LTV (loan ÷ pledged value) crosses {call}. Your full limit is {start}.",
   // F6 Margin call
   "mc.title": "Margin call",
   "mc.short": "You're {amount} short",

@@ -64,7 +64,7 @@ This is a **prototype with a simulated lender**. No real money, no real lending,
 2. **Show every number.** Rate, fees, LTV, limit, what happens on a fall. No hidden terms. Transparency builds trust.
 3. **Safety over volume.** We measure success as people borrowing *and staying safe*, not as maximum drawdown. Never nudge users to take more.
 4. **Warn before, not after.** Every risk state has a pre-warning and a one-tap fix.
-5. **Plain language, Hindi + English.** Two fixed terms: **your limit** (the most you can borrow) and **margin-call level** (where a margin call starts). Describe the trigger as a fall in the pledged investments, never as "loan goes above ₹X". No jargon without an inline explanation ("LTV: how much you can borrow for every ₹100 you pledge").
+5. **Plain language, Hindi + English.** Two fixed terms: **your limit** (the most you can borrow) and **margin-call level** (where a margin call starts). Describe the trigger as a fall in the pledged investments, never as "loan goes above ₹X". Exception: the pledge review page states it as an LTV ("if your loan crosses 60.3% LTV"), with the LTV you'd start at. No jargon without an inline explanation ("LTV: how much you can borrow for every ₹100 you pledge").
 6. **Feel native.** Smooth, fast, interruptible motion; bottom sheets; toasts; haptic-style feedback. It should feel like an installed app.
 
 ---

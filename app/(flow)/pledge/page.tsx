@@ -37,6 +37,7 @@ import {
   roundLimit,
   formatLimit,
   formatShortfall,
+  loanToValue,
 } from "@/lib/engine";
 import type { DemoHolding } from "@/lib/data/portfolio";
 import { useT } from "@/lib/i18n";
@@ -502,6 +503,8 @@ function ReviewStep({
   const name = useHoldingName();
   const feePaid = useApp((s) => s.loan.feePaid);
   const value = pledgedValue(holdings, selected);
+  // As a share of what's pledged: the mix's own margin-call LTV (60% for funds, 62.5% for shares).
+  const ltvText = (amount: number) => `${Number((loanToValue(amount, value) * 100).toFixed(1))}%`;
   const rows: [string, string][] = [
     [
       t("pledge.review.pledging"),
@@ -514,7 +517,7 @@ function ReviewStep({
     [t("wdr.term"), t("pledge.review.termValue", { n: CONFIG.termMonths })],
     // Charged once with the first withdrawal, so it's not shown again when adding to a pledge.
     ...(adding && feePaid ? [] : [[t("pledge.review.fee"), t("pledge.review.feeValue", { fee: formatINR(CONFIG.processingFee) })] as [string, string]]),
-    [t("pledge.review.call"), t("pledge.review.callValue", { pct: formatPct(cushion(eligibleLimit(holdings, selected), callLimit(holdings, selected))) })],
+    [t("pledge.review.call"), t("pledge.review.callValue", { call: ltvText(callLimit(holdings, selected)), start: ltvText(limit) })],
     [t("pledge.review.cure"), t("pledge.review.cureValue")],
     [t("pledge.review.lender"), t("pledge.review.lenderValue")],
   ];
