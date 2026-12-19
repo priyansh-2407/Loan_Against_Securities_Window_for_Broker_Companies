@@ -17,9 +17,22 @@ export function holdingGain(h: Holding): Gain {
   return { amount, pct: cost > 0 ? amount / cost : 0 };
 }
 
-/** Gain on investments. A futures margin deposit earns nothing here, and counting it would water down the %. */
+/**
+ * What counts as investments. Futures margin is a deposit the broker holds for an open trade, not
+ * something you own that grows, so it's left out of the total and shown on its own.
+ */
+export function investments<T extends Holding>(holdings: T[]): T[] {
+  return holdings.filter((h) => h.kind !== "fno");
+}
+
+/** Money held as futures margin: 75 units × ₹3,000 = ₹2,25,000. */
+export function futuresMargin(holdings: Holding[]): number {
+  return holdings.reduce((a, h) => a + (h.kind === "fno" ? holdingValue(h) : 0), 0);
+}
+
+/** Gain on investments, futures margin left out. */
 export function portfolioGain(all: Holding[]): Gain {
-  const holdings = all.filter((h) => h.kind !== "fno");
+  const holdings = investments(all);
   const cost = holdings.reduce((a, h) => a + h.units * h.avgCost, 0);
   const amount = round2(holdings.reduce((a, h) => a + holdingValue(h), 0) - cost);
   return { amount, pct: cost > 0 ? amount / cost : 0 };
@@ -34,8 +47,8 @@ export function allocation(holdings: Holding[]): { id: string; share: number }[]
 
 /**
  * Pledged units are still owned, so the portfolio total never changes when you pledge.
- * This only splits it: pledged, free to pledge, and what can't be pledged at all (futures margin,
- * gold ETFs). Whole rupees, so the parts always add up to the total shown.
+ * This only splits it: pledged, free to pledge, and what can't be pledged at all (gold ETFs).
+ * Pass investments(). Whole rupees, so the parts always add up to the total shown.
  * Example: 2,000 units at ₹100, 1,200 pledged → ₹1,20,000 pledged, ₹80,000 free.
  */
 export function pledgeSplit(holdings: Holding[], pledged: PledgedUnits): { pledged: number; free: number; ineligible: number } {

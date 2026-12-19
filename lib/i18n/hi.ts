@@ -634,7 +634,7 @@ export const hi: Record<Key, string> = {
   "home.pledgedAll": "सभी यूनिट गिरवी",
   "home.pledgedSome": "{n} गिरवी",
   "home.loan.full": "आपकी पूरी लिमिट इस्तेमाल हो चुकी है।",
-  "home.fnoNote": "मार्जिन की जमा रकम। गिरवी नहीं रखी जा सकती।",
+  "home.fnoNote": "खुले ट्रेड की जमा रकम है, निवेश नहीं। कुल में शामिल नहीं, और गिरवी नहीं रखी जा सकती।",
   "home.cantPledge": "गिरवी नहीं हो सकता",
   "wd.crash.yes": "इस रकम पर आपका लोन 2020 की गिरावट झेल जाता।",
   "wd.crash.no": "इस रकम पर आपका लोन 2020 की गिरावट नहीं झेल पाता।",
@@ -642,4 +642,6 @@ export const hi: Record<Key, string> = {
   "whatif.closedMarket": "शेयर बाज़ार {pct} गिरे तो: {result}",
   "an.tooEarly": "अभी कहना जल्दी होगा",
   "an.starRest": "{n} दिन से कम: {early} · अभी मार्जिन कॉल में: {open}",
+  "home.marginApart": "फ्यूचर्स मार्जिन {amount}, इसमें शामिल नहीं",
+  "home.marginTitle": "फ्यूचर्स मार्जिन",
 };

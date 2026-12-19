@@ -21,7 +21,9 @@ import {
   formatINR,
   formatPct,
   holdingGain,
+  futuresMargin,
   holdingValue,
+  investments,
   isEligible,
   portfolioGain,
   repayToSafe,
@@ -38,12 +40,16 @@ function HomeContent() {
   const name = useHoldingName();
   const colour = useHoldingColour();
   const holdings = useApp((s) => s.holdings);
-  const total = holdings.reduce((a, h) => a + holdingValue(h), 0);
+  const own = investments(holdings);
+  const total = own.reduce((a, h) => a + holdingValue(h), 0);
   const gain = portfolioGain(holdings);
-  const split = allocation(holdings);
+  const split = allocation(own);
+  // Futures margin is a deposit for an open trade, not an investment: shown, but never added in.
+  const futures = holdings.filter((h) => h.kind === "fno");
+  const margin = futuresMargin(holdings);
   // Pledged units are still owned, so they stay in the total; this only says which part is locked.
   const pledgedUnits = useApp((s) => s.loan.pledgedUnits);
-  const pledge = pledgeSplit(holdings, pledgedUnits);
+  const pledge = pledgeSplit(own, pledgedUnits);
 
   return (
     <div className="enter flex flex-col gap-4 px-5 pb-2 pt-5">
@@ -90,6 +96,9 @@ function HomeContent() {
             <p className="mt-2 text-pretty text-[0.8125rem] text-hero-muted">{t("home.pledgedNote")}</p>
           </>
         )}
+        {margin > 0 && (
+          <p className="tabular mt-3 border-t border-hero-track pt-3 text-[0.875rem] text-hero-muted">{t("home.marginApart", { amount: formatINR(margin) })}</p>
+        )}
       </section>
 
       <NextStep />
@@ -98,14 +107,14 @@ function HomeContent() {
         <h2 id="holdings-h" className="mb-2 text-[1.0625rem] font-semibold">
           {t("home.holdings")}
         </h2>
-        {holdings.length === 0 ? (
+        {own.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-border px-5 py-8 text-center">
             <p className="text-[1.0625rem] font-semibold">{t("home.empty.title")}</p>
             <p className="mx-auto mt-1 max-w-72 text-[0.9375rem] text-ink-muted">{t("home.empty.body")}</p>
           </div>
         ) : (
           <ul className="divide-y divide-border rounded-2xl border border-border bg-card">
-            {holdings.map((h) => {
+            {own.map((h) => {
               const eligible = isEligible(h);
               const units = h.units.toLocaleString("en-IN");
               const g = holdingGain(h);
@@ -120,10 +129,8 @@ function HomeContent() {
                     </p>
                     <p className="tabular text-[0.8125rem] text-ink-muted">
                       {t(h.units === 1 ? "home.unit" : "home.units", { units })}
-                      {!eligible && h.price > 0 && h.kind !== "fno" && ` · ${t("home.notEligibleNote")}`}
+                      {!eligible && h.price > 0 && ` · ${t("home.notEligibleNote")}`}
                     </p>
-                    {/* A futures position counts at its margin deposit: the investor's own money, not the contract value. */}
-                    {h.kind === "fno" && <p className="text-pretty text-[0.8125rem] text-ink-muted">{t("home.fnoNote")}</p>}
                     {locked > 0 && (
                       <p className="tabular mt-0.5 flex items-start gap-1 text-[0.8125rem] font-medium text-primary">
                         <Lock aria-hidden size={13} strokeWidth={2.25} className="mt-[0.2em] shrink-0" />
@@ -137,7 +144,7 @@ function HomeContent() {
                     {h.price > 0 ? (
                       <>
                         {formatINR(holdingValue(h))}
-                        {h.units > 0 && h.kind !== "fno" && (
+                        {h.units > 0 && (
                           <span className={`block text-[0.8125rem] ${g.amount >= 0 ? "text-safe" : "text-risk"}`}>
                             {signed(g.amount, formatPct(Math.abs(g.pct), 1))}
                           </span>
@@ -153,6 +160,26 @@ function HomeContent() {
           </ul>
         )}
       </section>
+
+      {futures.length > 0 && (
+        <section aria-labelledby="futures-h">
+          <h2 id="futures-h" className="mb-2 text-[1.0625rem] font-semibold">
+            {t("home.marginTitle")}
+          </h2>
+          <ul className="divide-y divide-border rounded-2xl border border-border bg-card">
+            {futures.map((h) => (
+              <li key={h.id} className="flex items-center gap-3 px-4 py-3">
+                <HoldingAvatar h={h} />
+                <div className="min-w-0 flex-1">
+                  <p className="line-clamp-2 text-[0.9375rem] font-medium leading-snug">{name(h)}</p>
+                  <p className="text-pretty text-[0.8125rem] text-ink-muted">{t("home.fnoNote")}</p>
+                </div>
+                <p className="tabular shrink-0 text-[0.9375rem] font-medium">{formatINR(holdingValue(h))}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }

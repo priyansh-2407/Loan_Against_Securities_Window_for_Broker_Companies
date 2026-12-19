@@ -642,7 +642,7 @@ export const en = {
   "home.pledgedAll": "All pledged",
   "home.pledgedSome": "{n} pledged",
   "home.loan.full": "You've used your full limit.",
-  "home.fnoNote": "Margin deposit. Can't be pledged.",
+  "home.fnoNote": "A deposit for an open trade, not an investment. Not in your total, and can't be pledged.",
   "home.cantPledge": "Can't be pledged",
   "wd.crash.yes": "At this amount, your loan would have survived the 2020 crash.",
   "wd.crash.no": "At this amount, your loan would not have survived the 2020 crash.",
@@ -650,6 +650,8 @@ export const en = {
   "whatif.closedMarket": "If the share market falls {pct}: {result}",
   "an.tooEarly": "Too early to say",
   "an.starRest": "Under {n} days: {early} · In a margin call now: {open}",
+  "home.marginApart": "Futures margin {amount}, not included",
+  "home.marginTitle": "Futures margin",
 };
 
 export type Key = keyof typeof en;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { mk } from "./fixtures";
-import { allocation, holdingGain, portfolioGain } from "./portfolio";
+import { allocation, futuresMargin, holdingGain, investments, pledgeSplit, portfolioGain } from "./portfolio";
 import { termEnd, termStart, upcomingEvents } from "./timeline";
 
 const a = mk("a", "equity_mf", 100, 100, { avgCost: 80 }); // ₹10,000 now, ₹8,000 paid
@@ -15,6 +15,12 @@ describe("portfolio gain and split", () => {
   });
   it("a futures margin deposit doesn't change the gain %", () =>
     expect(portfolioGain([a, b, mk("f", "fno", 75, 3000)])).toEqual(portfolioGain([a, b])));
+  it("futures margin is kept apart: ₹13,000 invested, ₹2,25,000 margin", () => {
+    const all = [a, b, mk("f", "fno", 75, 3000)];
+    expect(investments(all)).toEqual([a, b]);
+    expect(futuresMargin(all)).toBe(225000);
+    expect(pledgeSplit(investments(all), { a: 60 })).toEqual({ pledged: 6000, free: 7000, ineligible: 0 });
+  });
   it("split adds to 100% and skips empty holdings; empty portfolio is safe", () => {
     const s = allocation([a, b, mk("z", "share", 0, 50)]);
     expect(s.map((x) => x.id)).toEqual(["a", "b"]);
