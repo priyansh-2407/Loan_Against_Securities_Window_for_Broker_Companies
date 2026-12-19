@@ -116,6 +116,8 @@ function HomeContent() {
                       {t(h.units === 1 ? "home.unit" : "home.units", { units })}
                       {!eligible && h.price > 0 && ` · ${t("home.notEligibleNote")}`}
                     </p>
+                    {/* A futures position is a contract, not something owned, so it has no value to add to the total. */}
+                    {h.kind === "fno" && <p className="text-pretty text-[0.8125rem] text-ink-muted">{t("home.fnoNote")}</p>}
                     {locked > 0 && (
                       <p className="tabular mt-0.5 flex items-start gap-1 text-[0.8125rem] font-medium text-primary">
                         <Lock aria-hidden size={13} strokeWidth={2.25} className="mt-[0.2em] shrink-0" />
@@ -136,7 +138,7 @@ function HomeContent() {
                         )}
                       </>
                     ) : (
-                      <span className="text-[0.8125rem] font-normal text-ink-muted">{t("home.notEligible")}</span>
+                      <span className="text-[0.8125rem] font-normal text-ink-muted">{t(h.kind === "fno" ? "home.notCounted" : "home.notEligible")}</span>
                     )}
                   </p>
                 </li>

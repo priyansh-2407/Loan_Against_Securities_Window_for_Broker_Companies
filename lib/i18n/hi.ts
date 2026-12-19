@@ -634,4 +634,6 @@ export const hi: Record<Key, string> = {
   "home.pledgedAll": "सभी यूनिट गिरवी",
   "home.pledgedSome": "{n} गिरवी",
   "home.loan.full": "आपकी पूरी लिमिट इस्तेमाल हो चुकी है।",
+  "home.fnoNote": "यह एक कॉन्ट्रैक्ट है, आपका निवेश नहीं। गिरवी नहीं रखा जा सकता।",
+  "home.notCounted": "कुल में शामिल नहीं",
 };
