@@ -40,8 +40,8 @@ export function CushionBar({ used, limit, compact = false }: { used: number; lim
   return (
     <section aria-label={t("wd.cushion")} className="flex flex-col">
       <div className="flex items-center justify-between gap-3">
-        <span className="text-[15px] font-medium">{t("wd.cushion")}</span>
-        <span className={`tabular inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[14px] font-semibold ${pill}`}>
+        <span className="text-[0.9375rem] font-medium">{t("wd.cushion")}</span>
+        <span className={`tabular inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[0.875rem] font-semibold ${pill}`}>
           <Icon aria-hidden size={16} strokeWidth={2} />
           {pct} · {label}
         </span>
@@ -63,12 +63,12 @@ export function CushionBar({ used, limit, compact = false }: { used: number; lim
         <span aria-hidden className="absolute inset-y-0 w-0.5 bg-card" style={{ left: `${(1 - CONFIG.band.green) * 100}%` }} />
         <span aria-hidden className="absolute inset-y-0 w-0.5 bg-card" style={{ left: `${(1 - CONFIG.band.amber) * 100}%` }} />
       </div>
-      <div className="tabular mt-1.5 flex justify-between text-[13px] text-ink-muted">
+      <div className="tabular mt-1.5 flex justify-between text-[0.8125rem] text-ink-muted">
         <span>₹0</span>
         <span>{t("wd.scale.limit", { amount: formatINRShort(limit) })}</span>
       </div>
       {!compact && (
-        <p aria-live="polite" className="mt-2 text-[15px] leading-snug">
+        <p aria-live="polite" className="mt-2 text-[0.9375rem] leading-snug">
           {used <= 0
             ? t("wd.msg.empty")
             : over

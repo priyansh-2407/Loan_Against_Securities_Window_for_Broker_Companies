@@ -123,14 +123,14 @@ function Row({
         <GripVertical aria-hidden size={20} />
       </button>
       )}
-      <span className="tabular grid size-7 shrink-0 place-items-center rounded-full bg-primary-tint text-[14px] font-semibold text-primary">
+      <span className="tabular grid size-7 shrink-0 place-items-center rounded-full bg-primary-tint text-[0.875rem] font-semibold text-primary">
         {index + 1}
       </span>
       <div className="min-w-0 flex-1 px-2">
-        <p className="line-clamp-2 text-[15px] font-medium leading-snug">{name(h)}</p>
-        <p className="tabular text-[13px] text-ink-muted">{t("pledge.order.cover", { amount: formatINRShort(sold) })}</p>
+        <p className="line-clamp-2 text-[0.9375rem] font-medium leading-snug">{name(h)}</p>
+        <p className="tabular text-[0.8125rem] text-ink-muted">{t("pledge.order.cover", { amount: formatINRShort(sold) })}</p>
         {(costs.exitLoad > 0 || costs.tax > 0) && (
-          <p className="tabular text-[13px] text-watch">
+          <p className="tabular text-[0.8125rem] text-watch">
             {[
               costs.exitLoad > 0 ? t("pledge.order.exitLoad") : null,
               costs.tax > 0 ? t("pledge.order.tax", { amount: formatINRShort(costs.tax) }) : null,

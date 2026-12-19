@@ -72,12 +72,12 @@ export function RepaySheet({
     <Sheet open={open} onOpenChange={onOpenChange} title={t("repay.title")} description={t("repay.desc")}>
       <div className="flex flex-col gap-4">
         <label className="flex flex-col rounded-2xl border border-border bg-card px-4 py-3 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15">
-          <span className="flex items-baseline justify-between gap-3 text-[14px] text-ink-muted">
+          <span className="flex items-baseline justify-between gap-3 text-[0.875rem] text-ink-muted">
             <span>{t("repay.label")}</span>
             <span className="tabular">{t("repay.owe", { amount: formatINR(drawn) })}</span>
           </span>
           <span className="mt-1 flex items-baseline gap-1">
-            <span aria-hidden className="text-[28px] font-semibold text-ink-muted">
+            <span aria-hidden className="text-[1.75rem] font-semibold text-ink-muted">
               ₹
             </span>
             <input
@@ -88,12 +88,12 @@ export function RepaySheet({
               aria-invalid={over}
               value={amount ? amount.toLocaleString("en-IN") : ""}
               onChange={(e) => setAmount(Number(e.target.value.replace(/\D/g, "").slice(0, 10)) || 0)}
-              className="tabular w-full min-w-0 bg-transparent text-[30px] font-semibold leading-tight focus-visible:outline-none placeholder:text-border"
+              className="tabular w-full min-w-0 bg-transparent text-[1.875rem] font-semibold leading-tight focus-visible:outline-none placeholder:text-border"
             />
           </span>
         </label>
         {over && (
-          <p role="alert" className="-mt-2 text-[14px] font-medium text-risk">
+          <p role="alert" className="-mt-2 text-[0.875rem] font-medium text-risk">
             {t("repay.over", { amount: formatINR(drawn) })}
           </p>
         )}
@@ -118,13 +118,13 @@ export function RepaySheet({
           </div>
         )}
         {closing && (closing.due > 0 || closing.refund > 0) && (
-          <p className="tabular text-[14px]">
+          <p className="tabular text-[0.875rem]">
             {closing.due > 0 && t("repay.closeInterest", { amount: formatINR(closing.due, 2) })}{" "}
             {closing.fromCredit > 0 && t(closing.fromCredit >= closing.due ? "repay.closeAllCredit" : "repay.closeCredit", { amount: formatINR(closing.fromCredit, 2) })}{" "}
             {closing.refund > 0 && t("repay.closeRefund", { amount: formatINR(closing.refund, 2) })}
           </p>
         )}
-        <p className="text-[14px] text-ink-muted">{t("repay.from", { bank: `${DEMO_BANK.name} ${DEMO_BANK.masked}` })}</p>
+        <p className="text-[0.875rem] text-ink-muted">{t("repay.from", { bank: `${DEMO_BANK.name} ${DEMO_BANK.masked}` })}</p>
         <Button disabled={!valid} onClick={confirm}>
           {valid ? t("repay.cta", { amount: formatINR(amount) }) : t("dash.act.repay")}
         </Button>
@@ -139,7 +139,7 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
       type="button"
       aria-pressed={active}
       onClick={onClick}
-      className={`pressable tabular min-h-11 rounded-full border px-4 text-[15px] font-medium ${
+      className={`pressable tabular min-h-11 rounded-full border px-4 text-[0.9375rem] font-medium ${
         active ? "border-primary bg-primary-tint text-primary" : "border-border bg-card text-ink"
       }`}
     >
@@ -188,14 +188,14 @@ export function SaleSheet({
         <section>
           {plan ? (
             <>
-              <p className="text-[15px] font-medium">{t("sale.at", { pct })}</p>
+              <p className="text-[0.9375rem] font-medium">{t("sale.at", { pct })}</p>
               <ol className="mt-2 flex flex-col divide-y divide-border rounded-2xl border border-border bg-card">
                 {plan.sales.map((sale) => {
                   const h = holdings.find((x) => x.id === sale.holdingId);
                   return h ? (
                     <li key={sale.holdingId} className="flex items-start justify-between gap-3 px-4 py-3">
-                      <span className="min-w-0 text-[15px]">{name(h)}</span>
-                      <span className="tabular shrink-0 text-right text-[14px] text-ink-muted">
+                      <span className="min-w-0 text-[0.9375rem]">{name(h)}</span>
+                      <span className="tabular shrink-0 text-right text-[0.875rem] text-ink-muted">
                         {t("sale.units", {
                           units: sale.units.toLocaleString("en-IN", { maximumFractionDigits: 3 }),
                           amount: formatINR(sale.proceeds),
@@ -205,22 +205,22 @@ export function SaleSheet({
                   ) : null;
                 })}
                 <li className="flex items-center justify-between gap-3 px-4 py-3 font-semibold">
-                  <span className="text-[15px]">{t("sale.total")}</span>
-                  <span className="tabular text-[15px]">{formatINR(plan.totalProceeds)}</span>
+                  <span className="text-[0.9375rem]">{t("sale.total")}</span>
+                  <span className="tabular text-[0.9375rem]">{formatINR(plan.totalProceeds)}</span>
                 </li>
               </ol>
               {plan.uncovered > 0 && (
-                <p className="mt-2 rounded-xl bg-risk-tint px-3 py-2.5 text-[14px] text-risk">
+                <p className="mt-2 rounded-xl bg-risk-tint px-3 py-2.5 text-[0.875rem] text-risk">
                   {t("sale.uncovered", { amount: formatINR(plan.uncovered) })}
                 </p>
               )}
             </>
           ) : (
-            <p className="rounded-xl bg-safe-tint px-3 py-2.5 text-[15px] text-safe">{t("sale.none", { pct })}</p>
+            <p className="rounded-xl bg-safe-tint px-3 py-2.5 text-[0.9375rem] text-safe">{t("sale.none", { pct })}</p>
           )}
         </section>
         <section className="flex flex-col gap-2">
-          <h3 className="text-[15px] font-semibold">{t("sale.orderTitle")}</h3>
+          <h3 className="text-[0.9375rem] font-semibold">{t("sale.orderTitle")}</h3>
           <SellOrderList holdings={holdings} order={order} onChange={setOrder} />
           {changed && (
             <Button

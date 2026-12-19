@@ -12,3 +12,5 @@ export * from "./replay";
 export * from "./loan";
 export * from "./marginCall";
 export * from "./payouts";
+export * from "./portfolio";
+export * from "./timeline";

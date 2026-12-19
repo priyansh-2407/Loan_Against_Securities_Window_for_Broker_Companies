@@ -75,7 +75,7 @@ This is a **prototype with a simulated lender**. No real money, no real lending,
 - First screen: **"No documents to upload: just your PAN, an OTP and your bank account."**
 - A 4-step visual walkthrough of the real flow (check limit → pick holdings → confirm with OTP → money in bank), with a **slot for a tutorial video** (placeholder component that accepts a video URL later; show a poster frame and duration "1 min").
 - After the walkthrough, one **check question**: "If your investments fall 20%, what might happen?" with the same 4 options as research Q8. Give friendly feedback on the answer and explain briefly. Log the answer (it lets us compare understanding before vs after).
-- **Hindi/English toggle** available from the first screen.
+- **Language** is asked once on first launch (English or हिंदी) and changed later in Settings. It is not in the top bar of every screen.
 - **"Need help? Request a call"** button on every step of the borrow flow (simulated: shows a confirmation toast).
 - Skippable for returning or experienced users, but shown by default the first time.
 - Coach marks: on the first real pass through the pledge flow, highlight the next button ("Tap here next").
@@ -166,7 +166,7 @@ RBI caps are from lender and fintech summaries of the amended Commercial Banks (
 
 ## 8. UX, design and copy
 
-- **Skills:** use `ui-ux-pro-max` to generate the design system first (fintech, trust, mobile, light mode with a calm palette; avoid neon and loud gradients). Use Emil Kowalski's skills for polish: `emil-design-eng`, `apple-design`, `gestures` (bottom sheets, drag-to-reorder), `mobile-native` (safe areas, tap highlight, 100vh, input zoom), `break-ui` (test long names, Hindi text, large ₹ amounts), `review-animations`. If `taste-copywriting` is available, use it for all copy.
+- **Skills:** use `ui-ux-pro-max` to generate the design system first (fintech, trust, mobile, two themes: warm and friendly light, premium dark, see `design-system/MASTER.md`; avoid neon and loud gradients). Use Emil Kowalski's skills for polish: `emil-design-eng`, `apple-design`, `gestures` (bottom sheets, drag-to-reorder), `mobile-native` (safe areas, tap highlight, 100vh, input zoom), `break-ui` (test long names, Hindi text, large ₹ amounts), `review-animations`. If `taste-copywriting` is available, use it for all copy.
 - **Mobile-first:** design at 390px width first; on desktop, show the app centred in a phone-width column.
 - **Money formatting:** Indian numbering (₹1,25,000; ₹2.5L; ₹1.2Cr). Tabular numbers for amounts.
 - **Accessibility:** WCAG AA contrast, 44px minimum tap targets, visible focus, reduced-motion support, no colour-only meaning (cushion colours always come with text).

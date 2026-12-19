@@ -7,12 +7,13 @@
  * - Redeem vs borrow in a sheet: conditional, labelled an estimate, never advice.
  * - Every number (rate, fee, interest a month, bank) before confirming.
  */
-import { BadgeCheck, ChevronRight, Scale } from "lucide-react";
+import { ChevronRight, Scale } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button, ButtonLink } from "@/components/las/Button";
 import { FlowBar, StickyFooter } from "@/components/las/Chrome";
 import { CushionBar } from "@/components/las/CushionBar";
+import { PlantArt } from "@/components/las/Art";
 import { Hydrated } from "@/components/las/Providers";
 import { RedeemVsBorrowSheet } from "@/components/las/RedeemVsBorrow";
 import { CONFIG } from "@/config/defaults";
@@ -145,17 +146,17 @@ function AmountStep({
   return (
     <div key="amount" className="enter flex flex-1 flex-col">
       <div className="flex flex-col gap-4 px-5 pt-2">
-        <h1 className="text-[24px] font-semibold leading-tight">{t("wd.title")}</h1>
+        <h1 className="text-[1.5rem] font-semibold leading-tight">{t("wd.title")}</h1>
 
         <label className="flex flex-col rounded-2xl border border-border bg-card px-4 pb-3 pt-3 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15">
-          <span className="flex items-baseline justify-between gap-3 text-[14px] text-ink-muted">
+          <span className="flex items-baseline justify-between gap-3 text-[0.875rem] text-ink-muted">
             <span>{t("wd.inputLabel")}</span>
             <span className="tabular">
               {t("wd.available")}: <span className="font-medium text-ink">{formatINR(available)}</span>
             </span>
           </span>
           <span className="mt-1 flex items-baseline gap-1">
-            <span aria-hidden className="text-[32px] font-semibold text-ink-muted">
+            <span aria-hidden className="text-[2rem] font-semibold text-ink-muted">
               ₹
             </span>
             <input
@@ -167,13 +168,13 @@ function AmountStep({
               aria-describedby="wd-error"
               value={amount ? amount.toLocaleString("en-IN") : ""}
               onChange={(e) => setAmount(Number(e.target.value.replace(/\D/g, "").slice(0, MAX_DIGITS)) || 0)}
-              className="tabular w-full min-w-0 bg-transparent text-[36px] focus-visible:outline-none font-semibold leading-tight tracking-tight outline-none placeholder:text-border"
+              className="tabular w-full min-w-0 bg-transparent text-[2.25rem] focus-visible:outline-none font-semibold leading-tight tracking-tight outline-none placeholder:text-border"
             />
           </span>
         </label>
-        {drawn > 0 && <p className="-mt-2 text-[14px] text-ink-muted">{t("wd.already", { amount: formatINR(drawn) })}</p>}
+        {drawn > 0 && <p className="-mt-2 text-[0.875rem] text-ink-muted">{t("wd.already", { amount: formatINR(drawn) })}</p>}
         {(error === "over_available" || error === "below_min") && (
-          <p id="wd-error" role="alert" className="-mt-2 text-[14px] font-medium text-risk">
+          <p id="wd-error" role="alert" className="-mt-2 text-[0.875rem] font-medium text-risk">
             {error === "over_available"
               ? t("wd.over", { amount: formatINR(available) })
               : t("wd.min", { amount: formatINR(CONFIG.minWithdraw) })}
@@ -188,7 +189,7 @@ function AmountStep({
                 type="button"
                 aria-pressed={amount === v}
                 onClick={() => setAmount(v)}
-                className={`pressable tabular min-h-11 rounded-full border px-4 text-[15px] font-medium ${
+                className={`pressable tabular min-h-11 rounded-full border px-4 text-[0.9375rem] font-medium ${
                   amount === v ? "border-primary bg-primary-tint text-primary" : "border-border bg-card text-ink"
                 }`}
               >
@@ -202,11 +203,11 @@ function AmountStep({
           <CushionBar used={after} limit={callLim} />
           {showFix && (
             <div className="mt-3 flex items-center justify-between gap-3 border-t border-border pt-3">
-              <p className="text-[14px] text-ink-muted">{t("wd.safeFix", { amount: formatINR(safeMax) })}</p>
+              <p className="text-[0.875rem] text-ink-muted">{t("wd.safeFix", { amount: formatINR(safeMax) })}</p>
               <button
                 type="button"
                 onClick={() => setAmount(safeMax)}
-                className="pressable tabular min-h-11 shrink-0 rounded-full border border-primary px-3 text-[14px] font-medium text-primary active:bg-primary-tint"
+                className="pressable tabular min-h-11 shrink-0 rounded-full border border-primary px-3 text-[0.875rem] font-medium text-primary active:bg-primary-tint"
               >
                 {t("wd.safeFixCta", { amount: formatINRShort(safeMax) })}
               </button>
@@ -216,7 +217,7 @@ function AmountStep({
 
         {amount > 0 && error === null && (
           <>
-            <p className="text-[14px] text-ink-muted">
+            <p className="text-[0.875rem] text-ink-muted">
               {t("wd.interest", {
                 amount: formatINR(monthlyInterest(amount)),
                 rate: formatPct(CONFIG.annualRate, 1),
@@ -231,8 +232,8 @@ function AmountStep({
                 <Scale aria-hidden size={20} />
               </span>
               <span className="flex min-w-0 flex-1 flex-col">
-                <span className="text-[15px] font-semibold">{t("wd.compare.title")}</span>
-                <span className="text-[14px] text-ink-muted">{t("wd.compare.body", { amount: formatINR(amount) })}</span>
+                <span className="text-[0.9375rem] font-semibold">{t("wd.compare.title")}</span>
+                <span className="text-[0.875rem] text-ink-muted">{t("wd.compare.body", { amount: formatINR(amount) })}</span>
               </span>
               <ChevronRight aria-hidden size={20} className="shrink-0 text-ink-muted" />
             </button>
@@ -280,16 +281,16 @@ function ReviewStep({
   return (
     <div key="review" className="enter flex flex-1 flex-col">
       <div className="flex flex-col gap-4 px-5 pt-2">
-        <h1 className="text-[24px] font-semibold leading-tight">{t("wdr.title")}</h1>
+        <h1 className="text-[1.5rem] font-semibold leading-tight">{t("wdr.title")}</h1>
         <section className="rounded-2xl border border-border bg-card p-5 text-center">
-          <p className="text-[15px] text-ink-muted">{t("wdr.get")}</p>
-          <p className="tabular text-[36px] font-semibold leading-tight tracking-tight">{formatINR(amount)}</p>
+          <p className="text-[0.9375rem] text-ink-muted">{t("wdr.get")}</p>
+          <p className="tabular text-[2.25rem] font-semibold leading-tight tracking-tight">{formatINR(amount)}</p>
         </section>
         <dl className="divide-y divide-border rounded-2xl border border-border bg-card">
           {rows.map(([k, v]) => (
             <div key={k} className="flex items-start justify-between gap-4 px-4 py-3">
-              <dt className="shrink-0 text-[15px] text-ink-muted">{k}</dt>
-              <dd className="tabular text-balance text-right text-[15px] font-medium">{v}</dd>
+              <dt className="shrink-0 text-[0.9375rem] text-ink-muted">{k}</dt>
+              <dd className="tabular text-balance text-right text-[0.9375rem] font-medium">{v}</dd>
             </div>
           ))}
         </dl>
@@ -303,20 +304,19 @@ function ReviewStep({
 
 function DoneStep({ amount, drawn, callLim }: { amount: number; drawn: number; callLim: number }) {
   const t = useT();
+  const warnAt = useApp((s) => s.warnAt);
   return (
     <div key="done" className="enter flex flex-1 flex-col">
       <div className="flex flex-col items-center gap-2 px-5 pt-8 text-center">
-        <span className="success-pop grid size-16 place-items-center rounded-full bg-safe-tint text-safe">
-          <BadgeCheck aria-hidden size={34} strokeWidth={1.75} />
-        </span>
-        <h1 className="mt-2 text-balance text-[24px] font-semibold">{t("wdd.title", { amount: formatINR(amount) })}</h1>
-        <p className="max-w-80 text-[15px] text-ink-muted">
+        <PlantArt done className="w-full max-w-60" />
+        <h1 className="mt-2 text-balance text-[1.5rem] font-semibold">{t("wdd.title", { amount: formatINR(amount) })}</h1>
+        <p className="max-w-80 text-[0.9375rem] text-ink-muted">
           {t("wdd.body", { bank: `${DEMO_BANK.name} ${DEMO_BANK.masked}` })}
         </p>
       </div>
       <section className="mx-5 mt-6 rounded-2xl border border-border bg-card p-4">
         <CushionBar used={drawn} limit={callLim} />
-        <p className="mt-3 border-t border-border pt-3 text-[14px] text-ink-muted">{t("wdd.watch")}</p>
+        <p className="mt-3 border-t border-border pt-3 text-[0.875rem] text-ink-muted">{t("wdd.watch", { warn: formatPct(warnAt) })}</p>
       </section>
       <StickyFooter screen="withdraw_done">
         <ButtonLink href="/loan">{t("wdd.cta")}</ButtonLink>
@@ -342,8 +342,8 @@ function LimitUsed({ limit, drawn, callLim, available }: { limit: number; drawn:
     <>
       <FlowBar onBack={() => router.back()} />
       <main className="enter flex flex-1 flex-col gap-4 px-5 pt-6">
-        <h1 className="text-balance text-[22px] font-semibold leading-tight">{t("wd.full.title")}</h1>
-        <dl className="tabular divide-y divide-border rounded-2xl border border-border bg-card px-4 text-[15px]">
+        <h1 className="text-balance text-[1.375rem] font-semibold leading-tight">{t("wd.full.title")}</h1>
+        <dl className="tabular divide-y divide-border rounded-2xl border border-border bg-card px-4 text-[0.9375rem]">
           {(
             [
               // Floored like "available", so the three rows always add up.
@@ -358,8 +358,8 @@ function LimitUsed({ limit, drawn, callLim, available }: { limit: number; drawn:
             </div>
           ))}
         </dl>
-        <p className="text-[15px] leading-snug">{t("wd.full.buffer", { call: formatINR(callLim), limit: formatINR(limit) })}</p>
-        <p className="text-[15px] leading-snug text-ink-muted">
+        <p className="text-[0.9375rem] leading-snug">{t("wd.full.buffer", { call: formatINR(callLim), limit: formatINR(Math.floor(limit)) })}</p>
+        <p className="text-[0.9375rem] leading-snug text-ink-muted">
           {more.ids.length > 0
             ? t("wd.full.how", { adds: formatINR(more.adds) })
             : t("wd.full.howRepay")}
@@ -382,8 +382,8 @@ function Empty({ title, body, cta, href }: { title: Key; body: Key; cta: Key; hr
     <>
       <FlowBar onBack={() => router.back()} />
       <main className="enter flex flex-1 flex-col items-center gap-3 px-6 pt-20 text-center">
-        <h1 className="text-[20px] font-semibold">{t(title)}</h1>
-        <p className="max-w-72 text-[15px] text-ink-muted">{t(body)}</p>
+        <h1 className="text-[1.25rem] font-semibold">{t(title)}</h1>
+        <p className="max-w-72 text-[0.9375rem] text-ink-muted">{t(body)}</p>
         <ButtonLink href={href} className="mt-3">
           {t(cta)}
         </ButtonLink>

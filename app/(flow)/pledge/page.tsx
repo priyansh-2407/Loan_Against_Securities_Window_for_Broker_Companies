@@ -6,13 +6,14 @@
  * - Every number on the review screen before the OTP (trust = "not hiding any numbers").
  * - Coach marks on the first pass (low phone confidence).
  */
-import { BadgeCheck, Check, CircleCheck, Lock, PiggyBank } from "lucide-react";
+import { Check, CircleCheck, Lock, PiggyBank } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/las/Button";
 import { CoachMark } from "@/components/las/CoachMark";
 import { FlowBar, StickyFooter } from "@/components/las/Chrome";
 import { HoldingAvatar, useHoldingName } from "@/components/las/Holding";
+import { PlantArt } from "@/components/las/Art";
 import { Hydrated } from "@/components/las/Providers";
 import { SellOrderList } from "@/components/las/SellOrderList";
 import { CONFIG } from "@/config/defaults";
@@ -117,9 +118,9 @@ function Pledge() {
           <div key="order" className="enter flex flex-1 flex-col">
             <div className="flex flex-col gap-3 px-5 pt-2">
               <StepLabel n={2} />
-              <h1 className="text-balance text-[22px] font-semibold leading-tight">{t("pledge.order.title")}</h1>
-              <p className="text-[15px] text-ink-muted">{t("pledge.order.body")}</p>
-              {order.length > 1 && <p className="text-[14px] text-ink-muted">{t("pledge.order.hint")}</p>}
+              <h1 className="text-balance text-[1.375rem] font-semibold leading-tight">{t("pledge.order.title")}</h1>
+              <p className="text-[0.9375rem] text-ink-muted">{t("pledge.order.body")}</p>
+              {order.length > 1 && <p className="text-[0.875rem] text-ink-muted">{t("pledge.order.hint")}</p>}
               <SellOrderList
                 holdings={holdings}
                 order={order}
@@ -129,7 +130,7 @@ function Pledge() {
                 }}
               />
               <div className="flex items-center justify-between gap-3">
-                <p className="text-[13px] text-ink-muted">{t("pledge.order.later")}</p>
+                <p className="text-[0.8125rem] text-ink-muted">{t("pledge.order.later")}</p>
                 {customised && (
                   <button
                     type="button"
@@ -137,7 +138,7 @@ function Pledge() {
                       setOrder(defaultSellOrder(holdings, selected));
                       setCustomised(false);
                     }}
-                    className="pressable min-h-11 shrink-0 rounded-full px-3 text-[14px] font-medium text-primary active:bg-primary-tint"
+                    className="pressable min-h-11 shrink-0 rounded-full px-3 text-[0.875rem] font-medium text-primary active:bg-primary-tint"
                   >
                     {t("pledge.order.reset")}
                   </button>
@@ -179,7 +180,7 @@ function Pledge() {
 
 function StepLabel({ n }: { n: number }) {
   const t = useT();
-  return <p className="text-[14px] font-medium text-primary">{t("pledge.step", { n })}</p>;
+  return <p className="text-[0.875rem] font-medium text-primary">{t("pledge.step", { n })}</p>;
 }
 
 function SelectStep({
@@ -226,8 +227,8 @@ function SelectStep({
     <div key="select" className="enter flex flex-1 flex-col">
       <div className="flex flex-col gap-3 px-5 pt-2">
         <StepLabel n={1} />
-        <h1 className="text-[24px] font-semibold leading-tight">{t(adding ? "pledge.more.title" : "pledge.select.title")}</h1>
-        <p className="flex items-start gap-2 text-[15px] text-ink-muted">
+        <h1 className="text-[1.5rem] font-semibold leading-tight">{t(adding ? "pledge.more.title" : "pledge.select.title")}</h1>
+        <p className="flex items-start gap-2 text-[0.9375rem] text-ink-muted">
           <Lock aria-hidden size={16} className="mt-1 shrink-0" />
           {t(adding ? "pledge.more.body" : "pledge.select.body")}
         </p>
@@ -256,9 +257,9 @@ function SelectStep({
                     aria-hidden
                     className={`grid size-6 shrink-0 place-items-center rounded-md border-2 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary ${
                       isLocked
-                        ? "border-ink-muted/40 bg-ink-muted/40 text-white"
+                        ? "border-ink-muted/40 bg-ink-muted text-card"
                         : on
-                          ? "border-primary bg-primary text-white"
+                          ? "border-primary bg-primary text-on-primary"
                           : "border-ink-muted/50 bg-card"
                     }`}
                   >
@@ -266,17 +267,17 @@ function SelectStep({
                   </span>
                   <HoldingAvatar h={h} />
                   <span className="min-w-0 flex-1">
-                    <span className="line-clamp-2 text-[15px] font-medium leading-snug">{name(h)}</span>
+                    <span className="line-clamp-2 text-[0.9375rem] font-medium leading-snug">{name(h)}</span>
                     {isLocked && (
-                      <span className="mt-0.5 block text-[13px] text-ink-muted">{t("pledge.more.locked")}</span>
+                      <span className="mt-0.5 block text-[0.8125rem] text-ink-muted">{t("pledge.more.locked")}</span>
                     )}
                     {reserve.includes(h.id) && !on && (
-                      <span className="mt-0.5 inline-flex items-center gap-1 rounded-full bg-safe-tint px-2 py-0.5 text-[12px] font-medium text-safe">
+                      <span className="mt-0.5 inline-flex items-center gap-1 rounded-full bg-safe-tint px-2 py-0.5 text-[0.75rem] font-medium text-safe">
                         <PiggyBank aria-hidden size={13} /> {t("pledge.reserve.tag")}
                       </span>
                     )}
                   </span>
-                  <span className={`tabular shrink-0 text-[15px] font-medium ${on && !isLocked ? "text-ink" : "text-ink-muted"}`}>
+                  <span className={`tabular shrink-0 text-[0.9375rem] font-medium ${on && !isLocked ? "text-ink" : "text-ink-muted"}`}>
                     {/* Locked rows already count toward the limit: show the amount without a "+". */}
                     {isLocked ? formatINR(eligibleAmount(h)) : t("pledge.select.adds", { amount: formatINR(eligibleAmount(h)) })}
                   </span>
@@ -290,8 +291,8 @@ function SelectStep({
           <section className="flex gap-3 rounded-2xl bg-safe-tint p-4">
             <PiggyBank aria-hidden size={22} strokeWidth={1.75} className="mt-0.5 shrink-0 text-safe" />
             <div>
-              <p className="text-[15px] font-semibold">{t("pledge.reserve.title")}</p>
-              <p className="text-[14px] text-ink">
+              <p className="text-[0.9375rem] font-semibold">{t("pledge.reserve.title")}</p>
+              <p className="text-[0.875rem] text-ink">
                 {t("pledge.reserve.body", { names: reserveHoldings.map((h) => name(h)).join(", ") })}{" "}
                 <span className="tabular">{t("pledge.reserve.amount", { amount: formatINR(reserveAdds) })}</span>
               </p>
@@ -302,17 +303,17 @@ function SelectStep({
 
       <StickyFooter screen="pledge_select">
         <div className="flex items-baseline justify-between px-1">
-          <span className="text-[15px] text-ink-muted">{t("pledge.select.limit")}</span>
-          <span className="tabular text-[22px] font-semibold">{formatINR(limit)}</span>
+          <span className="text-[0.9375rem] text-ink-muted">{t("pledge.select.limit")}</span>
+          <span className="tabular text-[1.375rem] font-semibold">{formatINR(Math.floor(limit))}</span>
         </div>
         {adding && addsToLimit > 0 && (
-          <p className="tabular -mt-1 px-1 text-right text-[14px] font-medium text-safe">
+          <p className="tabular -mt-1 px-1 text-right text-[0.875rem] font-medium text-safe">
             {t("pledge.more.adds", { amount: formatINR(addsToLimit) })}
           </p>
         )}
-        {!adding && selected.length === 0 && <p className="px-1 text-[14px] text-risk">{t("pledge.select.none")}</p>}
+        {!adding && selected.length === 0 && <p className="px-1 text-[0.875rem] text-risk">{t("pledge.select.none")}</p>}
         {adding && newOnes.length === 0 && (
-          <p className="px-1 text-[14px] text-ink-muted">{t(allPledged ? "pledge.more.allDone" : "pledge.more.noneNew")}</p>
+          <p className="px-1 text-[0.875rem] text-ink-muted">{t(allPledged ? "pledge.more.allDone" : "pledge.more.noneNew")}</p>
         )}
         <CoachMark show={coach && canContinue} label={t("coach.tapNext")}>
           <Button disabled={!canContinue} onClick={onNext}>
@@ -360,27 +361,27 @@ function ReviewStep({
     <div key="review" className="enter flex flex-1 flex-col">
       <div className="flex flex-col gap-4 px-5 pt-2">
         <StepLabel n={3} />
-        <h1 className="text-[24px] font-semibold leading-tight">{t("pledge.review.title")}</h1>
+        <h1 className="text-[1.5rem] font-semibold leading-tight">{t("pledge.review.title")}</h1>
         <section className="rounded-2xl border border-border bg-card p-5 text-center">
-          <p className="text-[15px] text-ink-muted">{t("pledge.review.limit")}</p>
-          <p className="tabular text-[36px] font-semibold leading-tight tracking-tight">{formatINR(limit)}</p>
+          <p className="text-[0.9375rem] text-ink-muted">{t("pledge.review.limit")}</p>
+          <p className="tabular text-[2.25rem] font-semibold leading-tight tracking-tight">{formatINR(Math.floor(limit))}</p>
         </section>
         <dl className="divide-y divide-border rounded-2xl border border-border bg-card">
           {rows.map(([k, v]) => (
             <div key={k} className="flex items-start justify-between gap-4 px-4 py-3">
-              <dt className="shrink-0 text-[15px] text-ink-muted">{k}</dt>
-              <dd className="tabular text-right text-[15px] font-medium">{v}</dd>
+              <dt className="shrink-0 text-[0.9375rem] text-ink-muted">{k}</dt>
+              <dd className="tabular text-right text-[0.9375rem] font-medium">{v}</dd>
             </div>
           ))}
         </dl>
         <section>
-          <h2 className="mb-2 text-[15px] font-semibold">{t("pledge.review.order")}</h2>
+          <h2 className="mb-2 text-[0.9375rem] font-semibold">{t("pledge.review.order")}</h2>
           <ol className="flex flex-col gap-1.5">
             {order.map((id, i) => {
               const h = holdings.find((x) => x.id === id);
               return h ? (
-                <li key={id} className="flex items-center gap-2.5 text-[15px]">
-                  <span className="tabular grid size-6 shrink-0 place-items-center rounded-full bg-primary-tint text-[13px] font-semibold text-primary">
+                <li key={id} className="flex items-center gap-2.5 text-[0.9375rem]">
+                  <span className="tabular grid size-6 shrink-0 place-items-center rounded-full bg-primary-tint text-[0.8125rem] font-semibold text-primary">
                     {i + 1}
                   </span>
                   <span className="min-w-0 truncate">{name(h)}</span>
@@ -423,8 +424,8 @@ function OtpStep({ coach, onConfirm }: { coach: boolean; onConfirm: () => void }
       >
         <div className="flex flex-col gap-3 px-5 pt-2">
           <StepLabel n={4} />
-          <h1 className="text-[24px] font-semibold leading-tight">{t("pledge.otp.title")}</h1>
-          <p className="text-[15px] text-ink-muted">{t("pledge.otp.body")}</p>
+          <h1 className="text-[1.5rem] font-semibold leading-tight">{t("pledge.otp.title")}</h1>
+          <p className="text-[0.9375rem] text-ink-muted">{t("pledge.otp.body")}</p>
 
           {/* Six boxes drawn over one real input, so paste, autofill and the numeric keypad all just work. */}
           <label htmlFor="otp" className="sr-only">
@@ -456,7 +457,7 @@ function OtpStep({ coach, onConfirm }: { coach: boolean; onConfirm: () => void }
                 return (
                   <div
                     key={i}
-                    className={`tabular grid h-14 place-items-center rounded-xl border-2 bg-card text-[22px] font-semibold ${
+                    className={`tabular grid h-14 place-items-center rounded-xl border-2 bg-card text-[1.375rem] font-semibold ${
                       wrong
                         ? "border-risk"
                         : active
@@ -473,20 +474,20 @@ function OtpStep({ coach, onConfirm }: { coach: boolean; onConfirm: () => void }
             </div>
           </div>
           {wrong && (
-            <p id="otp-err" role="alert" className="text-[14px] text-risk">
+            <p id="otp-err" role="alert" className="text-[0.875rem] text-risk">
               {t("pledge.otp.wrong")}
             </p>
           )}
 
           <div className="mt-2 flex items-center justify-between gap-3 rounded-xl border border-dashed border-border bg-bg p-3">
-            <span className="tabular text-[15px]">{t("pledge.otp.demo", { otp: demo })}</span>
+            <span className="tabular text-[0.9375rem]">{t("pledge.otp.demo", { otp: demo })}</span>
             <button
               type="button"
               onClick={() => {
                 setCode(demo);
                 setWrong(false);
               }}
-              className="pressable min-h-11 rounded-full px-3 text-[15px] font-medium text-primary active:bg-primary-tint"
+              className="pressable min-h-11 rounded-full px-3 text-[0.9375rem] font-medium text-primary active:bg-primary-tint"
             >
               {t("pledge.otp.fill")}
             </button>
@@ -514,21 +515,19 @@ function DoneStep({ selected, limit }: { selected: string[]; limit: number }) {
   return (
     <div key="done" className="enter flex flex-1 flex-col">
       <div className="flex flex-col items-center gap-2 px-5 pt-8 text-center">
-        <span className="success-pop grid size-16 place-items-center rounded-full bg-safe-tint text-safe">
-          <BadgeCheck aria-hidden size={34} strokeWidth={1.75} />
-        </span>
-        <h1 className="mt-2 text-[24px] font-semibold">{t("pledge.done.title")}</h1>
-        <p className="text-[15px] text-ink-muted">{t("pledge.done.limit")}</p>
-        <p className="tabular text-[40px] font-semibold leading-tight tracking-tight">{formatINR(limit)}</p>
-        <p className="max-w-80 text-[15px] text-ink-muted">{t("pledge.done.body")}</p>
+        <PlantArt done className="w-full max-w-60" />
+        <h1 className="mt-2 text-[1.5rem] font-semibold">{t("pledge.done.title")}</h1>
+        <p className="text-[0.9375rem] text-ink-muted">{t("pledge.done.limit")}</p>
+        <p className="tabular text-[2.5rem] font-semibold leading-tight tracking-tight">{formatINR(Math.floor(limit))}</p>
+        <p className="max-w-80 text-[0.9375rem] text-ink-muted">{t("pledge.done.body")}</p>
       </div>
       <section className="mx-5 mt-6 rounded-2xl border border-border bg-card p-4">
-        <h2 className="text-[14px] font-medium text-ink-muted">{t("pledge.done.pledged")}</h2>
+        <h2 className="text-[0.875rem] font-medium text-ink-muted">{t("pledge.done.pledged")}</h2>
         <ul className="mt-2 flex flex-col gap-2">
           {holdings
             .filter((h) => selected.includes(h.id))
             .map((h) => (
-              <li key={h.id} className="flex items-center gap-2.5 text-[15px]">
+              <li key={h.id} className="flex items-center gap-2.5 text-[0.9375rem]">
                 <CircleCheck aria-hidden size={18} className="shrink-0 text-safe" />
                 <span className="min-w-0 truncate">{name(h)}</span>
               </li>

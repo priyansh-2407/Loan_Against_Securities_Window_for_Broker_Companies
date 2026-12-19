@@ -1,106 +1,112 @@
 "use client";
-import { Hydrated } from "@/components/las/Providers";
 /**
  * Home / portfolio. Surfaces the borrow offer next to the holdings, because 47%
  * of interviewees didn't know borrowing against investments was possible (RESEARCH Q6).
+ * The main card changes with the borrower's situation and always shows ONE next step:
+ * offer → limit ready → loan healthy → early warning → margin call.
  */
-import { ArrowRight, ShieldCheck } from "lucide-react";
-import Link from "next/link";
+import { ArrowRight, HandCoins, OctagonAlert, ShieldCheck, Sparkle, TriangleAlert, type LucideIcon } from "lucide-react";
 import { useEffect } from "react";
-import { LangToggle } from "@/components/las/Chrome";
-import { HoldingAvatar, useHoldingName } from "@/components/las/Holding";
-import { eligibleLimit, formatINR, holdingValue, isEligible } from "@/lib/engine";
-import { useT } from "@/lib/i18n";
-import { useApp } from "@/lib/state/store";
+import { ButtonLink } from "@/components/las/Button";
+import { CushionBar } from "@/components/las/CushionBar";
+import { HoldingAvatar, useHoldingColour, useHoldingName } from "@/components/las/Holding";
+import { useLoanNumbers } from "@/components/las/LoanCards";
+import { Hydrated } from "@/components/las/Providers";
+import {
+  alertTier,
+  allocation,
+  cushion,
+  cushionBand,
+  eligibleLimit,
+  formatINR,
+  formatPct,
+  holdingGain,
+  holdingValue,
+  isEligible,
+  portfolioGain,
+  repayToSafe,
+} from "@/lib/engine";
+import { useT, type Key } from "@/lib/i18n";
+import { useApp, useLoanConfig } from "@/lib/state/store";
+
+/** +₹2,000 (25.0%) or −₹1,000 (−25.0%) with a real minus sign. */
+const signed = (n: number, text: string) => `${n < 0 ? "−" : "+"}${text}`;
 
 function HomeContent() {
   const t = useT();
   const name = useHoldingName();
+  const colour = useHoldingColour();
   const holdings = useApp((s) => s.holdings);
-  const tutorial = useApp((s) => s.tutorial);
-  const track = useApp((s) => s.track);
-
   const total = holdings.reduce((a, h) => a + holdingValue(h), 0);
-  const limit = eligibleLimit(
-    holdings,
-    holdings.filter((h) => isEligible(h)).map((h) => h.id),
-  );
-
-  useEffect(() => {
-    // Log the offer once per demo session (not on every remount or edit), only if one was shown.
-    const { events, session } = useApp.getState();
-    if (limit > 0 && !events.some((e) => e.name === "offer_seen" && e.session === session)) {
-      track("offer_seen", { limit: Math.round(limit) });
-    }
-  }, [limit, track]);
+  const gain = portfolioGain(holdings);
+  const split = allocation(holdings);
 
   return (
-    <div className="enter flex flex-col gap-5 px-5 pb-2 pt-3">
-      <header className="flex min-h-14 items-center justify-between gap-3">
-        <p className="text-[15px] text-ink-muted">{t("home.greeting")}</p>
-        <LangToggle />
-      </header>
+    <div className="enter flex flex-col gap-4 px-5 pb-2 pt-5">
+      <h1 className="text-[1.25rem] font-semibold">{t("home.greeting")}</h1>
 
-      <section aria-labelledby="value-label">
-        <p id="value-label" className="text-[15px] text-ink-muted">
+      <section aria-labelledby="value-label" className="rounded-2xl bg-hero p-5 text-hero-ink">
+        <p id="value-label" className="text-[0.9375rem] text-hero-muted">
           {t("home.value")}
         </p>
-        <p className="tabular text-[40px] font-semibold leading-tight tracking-tight">{formatINR(total)}</p>
+        <p className="tabular text-[2.5rem] font-semibold leading-tight tracking-tight">{formatINR(total)}</p>
+        {total > 0 && (
+          <p className="tabular text-[0.9375rem] font-medium">
+            {t(gain.amount < 0 ? "home.loss" : "home.gain", { amount: `${gain.amount < 0 ? "" : "+"}${formatINR(Math.abs(gain.amount))}`, pct: formatPct(Math.abs(gain.pct), Math.abs(gain.pct) < 10 ? 1 : 0) })}
+          </p>
+        )}
+        {split.length > 0 && (
+          // Decorative summary of the list below, where every holding has its name and value.
+          <div aria-hidden className="mt-4 flex h-3 gap-1">
+            {split.map((x) => (
+              <span key={x.id} className="min-w-1.5 rounded-full" style={{ flexGrow: x.share, flexBasis: 0, background: colour(x.id) }} />
+            ))}
+          </div>
+        )}
       </section>
 
-      {limit > 0 && (
-        <section className="rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-card)]">
-          <p className="flex items-center gap-1.5 text-[14px] font-medium text-safe">
-            <ShieldCheck aria-hidden size={16} strokeWidth={2} />
-            {t("home.offer.eyebrow")}
-          </p>
-          <h2 className="mt-2 text-balance text-[20px] font-semibold leading-snug">
-            {t("home.offer.title", { limit: formatINR(limit) })}
-          </h2>
-          <p className="mt-1.5 text-[15px] text-ink-muted">{t("home.offer.body")}</p>
-          <Link
-            href={tutorial ? "/eligibility" : "/onboarding"}
-            onClick={() => track("borrow_tapped", { from: "home_offer" })}
-            className="pressable mt-4 flex min-h-[52px] items-center justify-center gap-2 rounded-xl bg-primary px-5 text-[17px] font-medium text-white active:bg-primary-press"
-          >
-            {tutorial ? t("home.offer.ctaReturning") : t("home.offer.cta")}
-            <ArrowRight aria-hidden size={18} />
-          </Link>
-        </section>
-      )}
+      <NextStep />
 
-      <section aria-labelledby="holdings-h">
-        <h2 id="holdings-h" className="mb-2 text-[17px] font-semibold">
+      <section aria-labelledby="holdings-h" className="mt-1">
+        <h2 id="holdings-h" className="mb-2 text-[1.0625rem] font-semibold">
           {t("home.holdings")}
         </h2>
         {holdings.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-border px-5 py-8 text-center">
-            <p className="text-[17px] font-semibold">{t("home.empty.title")}</p>
-            <p className="mx-auto mt-1 max-w-72 text-[15px] text-ink-muted">{t("home.empty.body")}</p>
+            <p className="text-[1.0625rem] font-semibold">{t("home.empty.title")}</p>
+            <p className="mx-auto mt-1 max-w-72 text-[0.9375rem] text-ink-muted">{t("home.empty.body")}</p>
           </div>
         ) : (
           <ul className="divide-y divide-border rounded-2xl border border-border bg-card">
             {holdings.map((h) => {
               const eligible = isEligible(h);
               const units = h.units.toLocaleString("en-IN");
+              const g = holdingGain(h);
               return (
                 <li key={h.id} className="flex items-center gap-3 px-4 py-3">
                   <HoldingAvatar h={h} />
                   <div className="min-w-0 flex-1">
                     {/* Two lines: long scheme names differ at the end (plan, option), so don't cut to one. */}
-                    <p className="line-clamp-2 text-[15px] font-medium leading-snug" title={name(h)}>
+                    <p className="line-clamp-2 text-[0.9375rem] font-medium leading-snug" title={name(h)}>
                       {name(h)}
                     </p>
-                    <p className="tabular text-[13px] text-ink-muted">
+                    <p className="tabular text-[0.8125rem] text-ink-muted">
                       {t(h.units === 1 ? "home.unit" : "home.units", { units })}
                       {!eligible && h.price > 0 && ` · ${t("home.notEligibleNote")}`}
                     </p>
                   </div>
-                  <p className="tabular shrink-0 text-right text-[15px] font-medium">
+                  <p className="tabular shrink-0 text-right text-[0.9375rem] font-medium">
                     {h.price > 0 ? (
-                      formatINR(holdingValue(h))
+                      <>
+                        {formatINR(holdingValue(h))}
+                        {h.units > 0 && (
+                          <span className={`block text-[0.8125rem] ${g.amount >= 0 ? "text-safe" : "text-risk"}`}>
+                            {signed(g.amount, formatPct(Math.abs(g.pct), 1))}
+                          </span>
+                        )}
+                      </>
                     ) : (
-                      <span className="text-[13px] font-normal text-ink-muted">{t("home.notEligible")}</span>
+                      <span className="text-[0.8125rem] font-normal text-ink-muted">{t("home.notEligible")}</span>
                     )}
                   </p>
                 </li>
@@ -110,6 +116,136 @@ function HomeContent() {
         )}
       </section>
     </div>
+  );
+}
+
+/** The one card that matters right now. */
+function NextStep() {
+  const t = useT();
+  const cfg = useLoanConfig();
+  const holdings = useApp((s) => s.holdings);
+  const tutorial = useApp((s) => s.tutorial);
+  const pledgedIds = useApp((s) => s.loan.pledgedIds);
+  const track = useApp((s) => s.track);
+  const { limit: loanLimit, callLim, drawn, available } = useLoanNumbers();
+
+  const hasLoan = pledgedIds.some((id) => holdings.some((h) => h.id === id));
+  const offer = eligibleLimit(
+    holdings,
+    holdings.filter((h) => isEligible(h)).map((h) => h.id),
+  );
+  const showOffer = !hasLoan && offer > 0;
+
+  useEffect(() => {
+    // Log the offer once per demo session (not on every remount or edit), only if one was shown.
+    const { events, session } = useApp.getState();
+    if (showOffer && !events.some((e) => e.name === "offer_seen" && e.session === session)) {
+      track("offer_seen", { limit: Math.round(offer) });
+    }
+  }, [showOffer, offer, track]);
+
+  if (showOffer) {
+    return (
+      <Card Icon={Sparkle} eyebrow={t("home.offer.eyebrow")} title={t("home.offer.title", { limit: formatINR(Math.floor(offer)) })} body={t("home.offer.body")}>
+        <ButtonLink href={tutorial ? "/eligibility" : "/onboarding"} onClick={() => track("borrow_tapped", { from: "home_offer" })} className="mt-4">
+          {tutorial ? t("home.offer.ctaReturning") : t("home.offer.cta")}
+          <ArrowRight aria-hidden size={18} />
+        </ButtonLink>
+      </Card>
+    );
+  }
+  if (!hasLoan) return null;
+
+  if (drawn <= 0) {
+    return (
+      <Card Icon={HandCoins} eyebrow={t("home.ready.eyebrow")} title={t("home.ready.title", { limit: formatINR(Math.floor(loanLimit)) })} body={t("home.ready.body")}>
+        <ButtonLink href="/loan" variant="secondary" className="mt-4">
+          {t("home.loan.cta")}
+        </ButtonLink>
+      </Card>
+    );
+  }
+
+  const c = cushion(drawn, callLim);
+  const tier = alertTier(c, cfg);
+  if (tier !== "none") {
+    const red = cushionBand(c) === "red";
+    const key = tier === "margin_call" ? "call" : tier;
+    const vars = {
+      pct: formatPct(Math.max(0, c)),
+      call: formatINR(callLim),
+      drawn: formatINR(drawn),
+      repay: formatINR(Math.min(drawn, repayToSafe(drawn, callLim))),
+      shortfall: formatINR(Math.max(0, Math.ceil(drawn - callLim))),
+    };
+    return (
+      <Card
+        Icon={red ? OctagonAlert : TriangleAlert}
+        tone={red ? "risk" : "watch"}
+        eyebrow={t("home.warn.eyebrow")}
+        title={t(`alert.${key}.title` as Key, vars)}
+        body={t(`alert.${key}.body` as Key, vars)}
+      >
+        <ButtonLink href={tier === "margin_call" ? "/margin-call" : "/loan"} className="mt-4">
+          {t(tier === "margin_call" ? "alert.call.cta" : "home.warn.cta")}
+          <ArrowRight aria-hidden size={18} />
+        </ButtonLink>
+      </Card>
+    );
+  }
+  // "On track" only when the cushion itself reads safe, so the label never contradicts the bar.
+  const safe = cushionBand(c) === "green";
+  return (
+    <Card
+      Icon={safe ? ShieldCheck : TriangleAlert}
+      tone={safe ? "safe" : "thin"}
+      eyebrow={t(safe ? "home.loan.eyebrow" : "home.loan.thin")} title={t("home.loan.title", { amount: formatINR(drawn) })} body={t("home.loan.body", { amount: formatINR(Math.floor(available)) })}>
+      <div className="mt-4">
+        <CushionBar used={drawn} limit={callLim} />
+      </div>
+      <ButtonLink href="/loan" variant="secondary" className="mt-4">
+        {t("home.loan.cta")}
+      </ButtonLink>
+    </Card>
+  );
+}
+
+const CARD_TONE = {
+  plain: { box: "border-border bg-card", icon: "bg-primary-tint text-primary", text: "text-primary" },
+  safe: { box: "border-border bg-card", icon: "bg-safe-tint text-safe", text: "text-safe" },
+  thin: { box: "border-border bg-card", icon: "bg-watch-tint text-watch", text: "text-watch" },
+  watch: { box: "border-watch/40 bg-watch-tint", icon: "bg-card text-watch", text: "text-watch" },
+  risk: { box: "border-risk/40 bg-risk-tint", icon: "bg-card text-risk", text: "text-risk" },
+};
+
+function Card({
+  Icon,
+  tone = "plain",
+  eyebrow,
+  title,
+  body,
+  children,
+}: {
+  Icon: LucideIcon;
+  tone?: keyof typeof CARD_TONE;
+  eyebrow: string;
+  title: string;
+  body: string;
+  children: React.ReactNode;
+}) {
+  const c = CARD_TONE[tone];
+  return (
+    <section className={`rounded-2xl border p-5 shadow-[var(--shadow-card)] ${c.box}`}>
+      <p className={`flex items-center gap-2.5 text-[0.875rem] font-semibold ${c.text}`}>
+        <span className={`grid size-9 shrink-0 place-items-center rounded-xl ${c.icon}`}>
+          <Icon aria-hidden size={19} strokeWidth={2} />
+        </span>
+        {eyebrow}
+      </p>
+      <h2 className="tabular mt-3 text-balance text-[1.375rem] font-semibold leading-snug">{title}</h2>
+      <p className="tabular mt-1.5 text-pretty text-[0.9375rem] text-ink-muted">{body}</p>
+      {children}
+    </section>
   );
 }
 

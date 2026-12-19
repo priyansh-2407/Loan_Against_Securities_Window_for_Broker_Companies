@@ -45,15 +45,15 @@ function Eligibility() {
   return (
     <div className="enter flex flex-1 flex-col">
       <div className="flex flex-col gap-4 px-5 pt-2">
-        <h1 className="text-[24px] font-semibold leading-tight">{t("elig.title")}</h1>
+        <h1 className="text-[1.5rem] font-semibold leading-tight">{t("elig.title")}</h1>
 
         <section className="rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-card)]">
-          <p className="text-[15px] text-ink-muted">{t("elig.limitLabel")}</p>
-          <p className="tabular text-[40px] font-semibold leading-tight tracking-tight">{formatINR(limit)}</p>
-          <p className="mt-1 text-[14px] text-ink-muted">{t("elig.limitSub")}</p>
+          <p className="text-[0.9375rem] text-ink-muted">{t("elig.limitLabel")}</p>
+          <p className="tabular text-[2.5rem] font-semibold leading-tight tracking-tight">{formatINR(Math.floor(limit))}</p>
+          <p className="mt-1 text-[0.875rem] text-ink-muted">{t("elig.limitSub")}</p>
           <div className="mt-4 flex items-start gap-2.5 rounded-xl bg-primary-tint p-3">
             <Info aria-hidden size={18} strokeWidth={1.75} className="mt-0.5 shrink-0 text-primary" />
-            <p className="text-[14px] text-ink">
+            <p className="text-[0.875rem] text-ink">
               {t("elig.ltvLine")}{" "}
               <button
                 type="button"
@@ -67,7 +67,7 @@ function Eligibility() {
         </section>
 
         {eligibleIds.length === 0 && (
-          <p className="rounded-xl bg-watch-tint p-4 text-[15px] text-ink">{t("elig.none")}</p>
+          <p className="rounded-xl bg-watch-tint p-4 text-[0.9375rem] text-ink">{t("elig.none")}</p>
         )}
 
         <ul className="flex flex-col gap-3">
@@ -76,7 +76,7 @@ function Eligibility() {
           ))}
         </ul>
 
-        <p className="px-1 text-[14px] text-ink-muted">{t("elig.honest")}</p>
+        <p className="px-1 text-[0.875rem] text-ink-muted">{t("elig.honest")}</p>
       </div>
 
       <StickyFooter screen="eligibility">
@@ -108,10 +108,10 @@ function HoldingCard({ h, onEdit }: { h: DemoHolding; onEdit: () => void }) {
       <div className="flex items-start gap-3">
         <HoldingAvatar h={h} />
         <div className="min-w-0 flex-1">
-          <p className="line-clamp-2 text-[16px] font-medium leading-snug" title={name(h)}>
+          <p className="line-clamp-2 text-[1rem] font-medium leading-snug" title={name(h)}>
             {name(h)}
           </p>
-          <p className="text-[13px] text-ink-muted">{t(`kind.${h.kind}` as Key)}</p>
+          <p className="text-[0.8125rem] text-ink-muted">{t(`kind.${h.kind}` as Key)}</p>
         </div>
         {h.kind !== "fno" && h.kind !== "commodity_etf" && (
           <button
@@ -132,7 +132,7 @@ function HoldingCard({ h, onEdit }: { h: DemoHolding; onEdit: () => void }) {
             <Stat label={t("elig.value")} value={formatINR(holdingValue(h))} />
             <Stat label={t("elig.canBorrow")} value={formatINR(eligibleAmount(h))} strong />
           </dl>
-          <p className="tabular mt-2 border-t border-border pt-2 text-[13px] text-ink-muted">
+          <p className="tabular mt-2 border-t border-border pt-2 text-[0.8125rem] text-ink-muted">
             <span className="font-medium text-ink">
               {t("elig.ltv")} {Math.round(ltvFor(h.kind) * 100)}%
             </span>{" "}
@@ -142,8 +142,8 @@ function HoldingCard({ h, onEdit }: { h: DemoHolding; onEdit: () => void }) {
         </div>
       ) : (
         <div className="mt-3 rounded-xl bg-surface-muted p-3">
-          <p className="text-[14px] font-medium text-ink-muted">{t("elig.notEligible")}</p>
-          {reason && <p className="text-[14px] text-ink-muted">{t(reason)}</p>}
+          <p className="text-[0.875rem] font-medium text-ink-muted">{t("elig.notEligible")}</p>
+          {reason && <p className="text-[0.875rem] text-ink-muted">{t(reason)}</p>}
         </div>
       )}
     </li>
@@ -153,8 +153,8 @@ function HoldingCard({ h, onEdit }: { h: DemoHolding; onEdit: () => void }) {
 function Stat({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
     <div className="min-w-0">
-      <dt className="text-[13px] text-ink-muted">{label}</dt>
-      <dd className={`tabular text-[17px] leading-snug ${strong ? "font-semibold text-safe" : "font-medium"}`}>{value}</dd>
+      <dt className="text-[0.8125rem] text-ink-muted">{label}</dt>
+      <dd className={`tabular text-[1.0625rem] leading-snug ${strong ? "font-semibold text-safe" : "font-medium"}`}>{value}</dd>
     </div>
   );
 }
@@ -195,7 +195,7 @@ function EditUnitsSheet({ holding, onClose }: { holding: DemoHolding | null; onC
           }
         }}
       >
-        <label htmlFor="units" className="text-[14px] font-medium">
+        <label htmlFor="units" className="text-[0.875rem] font-medium">
           {t("elig.unitsLabel")}
         </label>
         <input
@@ -206,11 +206,11 @@ function EditUnitsSheet({ holding, onClose }: { holding: DemoHolding | null; onC
           enterKeyHint="done"
           autoComplete="off"
           aria-invalid={!valid}
-          className="tabular mt-1.5 h-13 w-full rounded-xl border border-border bg-bg px-4 text-[20px] font-medium outline-none focus:border-primary"
+          className="tabular mt-1.5 h-13 w-full rounded-xl border border-border bg-bg px-4 text-[1.25rem] font-medium outline-none focus:border-primary"
         />
-        <p className="mt-2 text-[14px] text-ink-muted">{t("elig.editHelp")}</p>
+        <p className="mt-2 text-[0.875rem] text-ink-muted">{t("elig.editHelp")}</p>
         {preview && isEligible(preview) && (
-          <p className="tabular mt-3 text-[15px]">
+          <p className="tabular mt-3 text-[0.9375rem]">
             {t("elig.canBorrow")}: <span className="font-semibold text-safe">{formatINR(eligibleAmount(preview))}</span>
           </p>
         )}

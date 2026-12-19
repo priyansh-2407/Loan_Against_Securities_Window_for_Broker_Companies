@@ -100,4 +100,8 @@ export const CONFIG = {
   demoOtp: "123456",
 } as const;
 
-export type Config = typeof CONFIG;
+/** The early-warning level is a user setting, so it's a plain number rather than the fixed default. */
+export type Config = Omit<typeof CONFIG, "alert"> & { readonly alert: { readonly amber: number; readonly red: number } };
+
+/** Choices for "warn me below" (Settings). The default is the lowest: you can ask for earlier warnings, never later. */
+export const WARN_LEVELS = [0.15, 0.2, 0.25] as const;

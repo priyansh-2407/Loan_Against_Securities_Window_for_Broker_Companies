@@ -50,11 +50,11 @@ export function RedeemVsBorrowSheet({
       {h && amount > 0 ? (
         <Body h={h} amount={amount} months={months} today={today} feePaid={feePaid}>
           <label className="flex flex-col gap-1.5">
-            <span className="text-[14px] font-medium text-ink-muted">{t("rvb.holding")}</span>
+            <span className="text-[0.875rem] font-medium text-ink-muted">{t("rvb.holding")}</span>
             <select
               value={h.id}
               onChange={(e) => setHoldingId(e.target.value)}
-              className="min-h-12 w-full rounded-xl border border-border bg-card px-3 text-[16px] font-medium"
+              className="min-h-12 w-full rounded-xl border border-border bg-card px-3 text-[1rem] font-medium"
             >
               {options.map((o) => (
                 <option key={o.id} value={o.id}>
@@ -64,7 +64,7 @@ export function RedeemVsBorrowSheet({
             </select>
           </label>
           <fieldset className="flex min-w-0 flex-col gap-1.5">
-            <legend className="mb-1.5 text-[14px] font-medium text-ink-muted">{t("rvb.months")}</legend>
+            <legend className="mb-1.5 text-[0.875rem] font-medium text-ink-muted">{t("rvb.months")}</legend>
             <div className="grid grid-cols-4 gap-2">
               {MONTHS.map((m) => (
                 <button
@@ -72,8 +72,8 @@ export function RedeemVsBorrowSheet({
                   type="button"
                   aria-pressed={months === m}
                   onClick={() => setMonths(m)}
-                  className={`pressable min-h-11 rounded-full border text-[14px] font-medium ${
-                    months === m ? "border-primary bg-primary text-white" : "border-border bg-card text-ink"
+                  className={`pressable min-h-11 rounded-full border text-[0.875rem] font-medium ${
+                    months === m ? "border-primary bg-primary text-on-primary" : "border-border bg-card text-ink"
                   }`}
                 >
                   {t("rvb.monthsChip", { n: m })}
@@ -121,7 +121,7 @@ function Body({
   return (
     <div className="flex flex-col gap-4">
       {children}
-      {amount > value && <p className="rounded-xl bg-watch-tint px-3 py-2.5 text-[14px] text-watch">{t("rvb.tooBig", { value: formatINR(value) })}</p>}
+      {amount > value && <p className="rounded-xl bg-watch-tint px-3 py-2.5 text-[0.875rem] text-watch">{t("rvb.tooBig", { value: formatINR(value) })}</p>}
 
       <div className="grid gap-3">
         <CostCard
@@ -145,11 +145,11 @@ function Body({
         />
       </div>
 
-      <div className="flex flex-col gap-2 rounded-2xl bg-primary-tint p-4 text-[15px] leading-snug text-ink">
+      <div className="flex flex-col gap-2 rounded-2xl bg-primary-tint p-4 text-[0.9375rem] leading-snug text-ink">
         <p className="font-medium">{certain}</p>
         <p className="text-ink-muted">{growth}</p>
       </div>
-      <p className="text-[13px] text-ink-muted">{t("rvb.note")}</p>
+      <p className="text-[0.8125rem] text-ink-muted">{t("rvb.note")}</p>
     </div>
   );
 }
@@ -169,7 +169,7 @@ function CostCard({
 }) {
   return (
     <section className="rounded-2xl border border-border bg-card">
-      <h3 className="px-4 pt-3 text-[15px] font-semibold">{title}</h3>
+      <h3 className="px-4 pt-3 text-[0.9375rem] font-semibold">{title}</h3>
       <dl className="px-4 pb-1">
         {rows.map(([k, v]) => (
           <Line key={k} k={k} v={v} />
@@ -188,8 +188,8 @@ function CostCard({
 function Line({ k, v, strong, muted }: { k: string; v: string; strong?: boolean; muted?: boolean }) {
   return (
     <div className={`flex items-start justify-between gap-4 py-2 ${strong ? "border-t border-border" : ""}`}>
-      <dt className={`text-[15px] ${muted ? "text-ink-muted" : strong ? "font-medium" : "text-ink-muted"}`}>{k}</dt>
-      <dd className={`tabular shrink-0 text-right text-[15px] ${strong ? "font-semibold" : "font-medium"} ${muted ? "text-ink-muted" : ""}`}>{v}</dd>
+      <dt className={`text-[0.9375rem] ${muted ? "text-ink-muted" : strong ? "font-medium" : "text-ink-muted"}`}>{k}</dt>
+      <dd className={`tabular shrink-0 text-right text-[0.9375rem] ${strong ? "font-semibold" : "font-medium"} ${muted ? "text-ink-muted" : ""}`}>{v}</dd>
     </div>
   );
 }

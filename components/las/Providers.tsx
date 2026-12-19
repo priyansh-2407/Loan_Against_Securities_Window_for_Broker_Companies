@@ -2,11 +2,16 @@
 import { Suspense, useEffect } from "react";
 import { Toaster } from "sonner";
 import { DevDataToggle } from "./DevDataToggle";
+import { LanguageGate } from "./LanguageGate";
 import { useApp } from "@/lib/state/store";
 
 /** Rehydrates persisted state after mount, keeps <html lang> in sync, mounts the toaster. */
 export function Providers({ children }: { children: React.ReactNode }) {
   const lang = useApp((s) => s.lang);
+  const theme = useApp((s) => s.theme);
+  const textSize = useApp((s) => s.textSize);
+  const hydrated = useApp((s) => s.hydrated);
+  const askLanguage = useApp((s) => s.hydrated && !s.langChosen);
 
   useEffect(() => {
     void useApp.persist.rehydrate();
@@ -16,9 +21,27 @@ export function Providers({ children }: { children: React.ReactNode }) {
     document.documentElement.lang = lang;
   }, [lang]);
 
+  // Theme and text size go on <html>; "system" follows the phone while the app is open.
+  useEffect(() => {
+    const root = document.documentElement;
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const apply = () => {
+      const dark = theme === "dark" || (theme === "system" && media.matches);
+      root.dataset.theme = dark ? "dark" : "light";
+      const bg = getComputedStyle(root).getPropertyValue("--bg").trim();
+      document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute("content", bg));
+    };
+    if (hydrated) {
+      apply();
+      root.dataset.text = textSize;
+    }
+    media.addEventListener("change", apply);
+    return () => media.removeEventListener("change", apply);
+  }, [theme, textSize, hydrated]);
+
   return (
     <>
-      {children}
+      {askLanguage ? <LanguageGate /> : children}
       <Suspense fallback={null}>
         <DevDataToggle />
       </Suspense>
@@ -31,6 +54,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
             fontFamily: "var(--font-sans)",
             borderRadius: 14,
             border: "1px solid var(--border)",
+            background: "var(--card)",
             color: "var(--ink)",
           },
         }}

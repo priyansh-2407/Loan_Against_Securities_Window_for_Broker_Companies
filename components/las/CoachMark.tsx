@@ -11,7 +11,7 @@ export function CoachMark({ show, label, children }: { show: boolean; label: str
     <div className="relative mt-11">
       <div
         role="status"
-        className="coach-bubble pointer-events-none absolute bottom-full left-1/2 mb-3 -translate-x-1/2 whitespace-nowrap rounded-lg bg-ink px-3 py-1.5 text-[14px] font-medium text-white shadow-[var(--shadow-float)]"
+        className="coach-bubble pointer-events-none absolute bottom-full left-1/2 mb-3 -translate-x-1/2 whitespace-nowrap rounded-lg bg-ink px-3 py-1.5 text-[0.875rem] font-medium text-bg shadow-[var(--shadow-float)]"
       >
         {label}
         <span aria-hidden className="absolute left-1/2 top-full -translate-x-1/2 border-x-[7px] border-t-[7px] border-x-transparent border-t-ink" />

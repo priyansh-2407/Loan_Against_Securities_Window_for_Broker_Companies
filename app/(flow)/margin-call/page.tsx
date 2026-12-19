@@ -50,8 +50,8 @@ function MarginCall() {
       <>
         <FlowBar onBack={() => router.push("/loan")} />
         <main className="enter flex flex-1 flex-col items-center gap-3 px-6 pt-20 text-center">
-          <h1 className="text-[20px] font-semibold">{t("mc.none.title")}</h1>
-          <p className="max-w-72 text-[15px] text-ink-muted">{t("mc.none.body")}</p>
+          <h1 className="text-[1.25rem] font-semibold">{t("mc.none.title")}</h1>
+          <p className="max-w-72 text-[0.9375rem] text-ink-muted">{t("mc.none.body")}</p>
           <ButtonLink href="/loan" className="mt-3">
             {t("mc.none.cta")}
           </ButtonLink>
@@ -76,28 +76,28 @@ function MarginCall() {
       <main className="enter flex flex-1 flex-col gap-4 px-5 pb-4 pt-2">
         {/* What happened, in ₹ */}
         <section className="rounded-2xl border border-risk/30 bg-risk-tint p-4">
-          <p className="flex items-center gap-2 text-[15px] font-semibold text-risk">
+          <p className="flex items-center gap-2 text-[0.9375rem] font-semibold text-risk">
             <OctagonAlert aria-hidden size={18} />
             {t("mc.title")}
           </p>
-          <h1 className="tabular mt-1 text-balance text-[28px] font-semibold leading-tight">{t("mc.short", { amount: formatINR(plan.shortfall) })}</h1>
-          <p className="mt-1.5 text-[15px] leading-snug">
+          <h1 className="tabular mt-1 text-balance text-[1.75rem] font-semibold leading-tight">{t("mc.short", { amount: formatINR(plan.shortfall) })}</h1>
+          <p className="mt-1.5 text-[0.9375rem] leading-snug">
             {t("mc.why", { call: formatINR(plan.callLimit), drawn: formatINR(plan.drawn) })}
           </p>
 
           {/* 7-day countdown: one segment per day, text carries the meaning */}
           <div className="mt-4">
-            <p className="text-[17px] font-semibold text-risk">{daysText}</p>
+            <p className="text-[1.0625rem] font-semibold text-risk">{daysText}</p>
             <div aria-hidden className="mt-2 grid gap-1" style={{ gridTemplateColumns: `repeat(${CONFIG.cureDays}, 1fr)` }}>
               {Array.from({ length: CONFIG.cureDays }, (_, i) => (
                 <span key={i} className={`h-2 rounded-full ${i < elapsed ? "bg-risk" : "bg-card"}`} />
               ))}
             </div>
-            <p className="mt-2 text-[14px] text-ink-muted">{t("mc.by", { date: fmt(deadline) })}</p>
+            <p className="mt-2 text-[0.875rem] text-ink-muted">{t("mc.by", { date: fmt(deadline) })}</p>
           </div>
         </section>
 
-        <h2 className="mt-1 text-[17px] font-semibold">{t("mc.options")}</h2>
+        <h2 className="mt-1 text-[1.0625rem] font-semibold">{t("mc.options")}</h2>
 
         <Option icon={<ArrowDownLeft aria-hidden size={20} />} title={t("mc.repay.title")} tone="primary">
           <p>{t("mc.repay.body", { min: formatINR(plan.repayMin), safe: formatINR(plan.repaySafe) })}</p>
@@ -149,7 +149,7 @@ function MarginCall() {
             })}
           </p>
           {plan.sale.uncovered > 0 && (
-            <p className="mt-2 rounded-xl bg-risk-tint px-3 py-2 text-[14px] text-risk">
+            <p className="mt-2 rounded-xl bg-risk-tint px-3 py-2 text-[0.875rem] text-risk">
               {t("mc.nothing.uncovered", { amount: formatINR(plan.sale.uncovered) })}
             </p>
           )}
@@ -158,11 +158,11 @@ function MarginCall() {
         {/* Exactly what would be sold, in the user's order */}
         <section className="rounded-2xl border border-border bg-card">
           <div className="flex items-center justify-between gap-3 px-4 pt-3">
-            <h2 className="text-[15px] font-semibold">{t("mc.sale.title", { date: fmt(deadline) })}</h2>
+            <h2 className="text-[0.9375rem] font-semibold">{t("mc.sale.title", { date: fmt(deadline) })}</h2>
             <button
               type="button"
               onClick={() => setOrderOpen(true)}
-              className="pressable -mr-2 min-h-11 shrink-0 rounded-full px-3 text-[15px] font-medium text-primary active:bg-primary-tint"
+              className="pressable -mr-2 min-h-11 shrink-0 rounded-full px-3 text-[0.9375rem] font-medium text-primary active:bg-primary-tint"
             >
               {t("mc.sale.edit")}
             </button>
@@ -172,12 +172,12 @@ function MarginCall() {
               const h = holdings.find((x) => x.id === sale.holdingId);
               return h ? (
                 <li key={sale.holdingId} className="flex items-start gap-3 py-3">
-                  <span className="tabular grid size-6 shrink-0 place-items-center rounded-full bg-risk-tint text-[13px] font-semibold text-risk">
+                  <span className="tabular grid size-6 shrink-0 place-items-center rounded-full bg-risk-tint text-[0.8125rem] font-semibold text-risk">
                     {i + 1}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block text-[15px]">{name(h)}</span>
-                    <span className="tabular block text-[13px] text-ink-muted">
+                    <span className="block text-[0.9375rem]">{name(h)}</span>
+                    <span className="tabular block text-[0.8125rem] text-ink-muted">
                       {t("sale.units", {
                         units: sale.units.toLocaleString("en-IN", { maximumFractionDigits: 3 }),
                         amount: formatINR(sale.proceeds),
@@ -188,11 +188,11 @@ function MarginCall() {
               ) : null;
             })}
             <li className="flex items-center justify-between gap-3 py-3 font-semibold">
-              <span className="text-[15px]">{t("sale.total")}</span>
-              <span className="tabular text-[15px]">{formatINR(plan.sale.totalProceeds)}</span>
+              <span className="text-[0.9375rem]">{t("sale.total")}</span>
+              <span className="tabular text-[0.9375rem]">{formatINR(plan.sale.totalProceeds)}</span>
             </li>
           </ol>
-          <p className="px-4 pb-4 text-[13px] text-ink-muted">{t("mc.sale.note", { drawn: formatINR(plan.drawn) })}</p>
+          <p className="px-4 pb-4 text-[0.8125rem] text-ink-muted">{t("mc.sale.note", { drawn: formatINR(plan.drawn) })}</p>
         </section>
 
         <DemoControls />
@@ -222,7 +222,7 @@ function Option({
 }) {
   return (
     <section className="rounded-2xl border border-border bg-card p-4">
-      <h3 className="flex items-center gap-2.5 text-[17px] font-semibold">
+      <h3 className="flex items-center gap-2.5 text-[1.0625rem] font-semibold">
         <span
           className={`grid size-9 shrink-0 place-items-center rounded-full ${
             tone === "primary" ? "bg-primary-tint text-primary" : "bg-surface-muted text-ink-muted"
@@ -232,7 +232,7 @@ function Option({
         </span>
         {title}
       </h3>
-      <div className="mt-2 text-[15px] leading-snug text-ink">{children}</div>
+      <div className="mt-2 text-[0.9375rem] leading-snug text-ink">{children}</div>
     </section>
   );
 }

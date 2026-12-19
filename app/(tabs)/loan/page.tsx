@@ -2,7 +2,7 @@
 /**
  * F5 Loan health dashboard.
  * Order on the page follows what a worried borrower needs first:
- * alert + fix (if any) → health gauge and numbers → what-if → interest → sell order → history.
+ * alert + fix (if any) → safety meter and numbers → what happens next → what-if detail → interest → sell order → history.
  */
 import { HandCoins } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -11,7 +11,6 @@ import { ButtonLink } from "@/components/las/Button";
 import {
   AlertCard,
   DemoControls,
-  HealthGauge,
   History,
   SoldNotice,
   InterestCard,
@@ -20,11 +19,13 @@ import {
   useLoanNumbers,
 } from "@/components/las/LoanCards";
 import { RepaySheet, SaleSheet } from "@/components/las/LoanSheets";
+import { LoanTimeline } from "@/components/las/LoanTimeline";
+import { SafetyMeter } from "@/components/las/SafetyMeter";
 import { PayoutCard } from "@/components/las/PayoutCredit";
 import { Hydrated } from "@/components/las/Providers";
 import { alertTier, cureDaysLeft, cushion, formatINRShort, pledgeMorePotential, repayToSafe } from "@/lib/engine";
 import { useT } from "@/lib/i18n";
-import { useApp } from "@/lib/state/store";
+import { useApp, useLoanConfig } from "@/lib/state/store";
 
 function Dashboard() {
   const t = useT();
@@ -32,6 +33,9 @@ function Dashboard() {
   const track = useApp((s) => s.track);
   const holdings = useApp((s) => s.holdings);
   const pledgedIds = useApp((s) => s.loan.pledgedIds);
+  const cfg = useLoanConfig();
+  // Pretend market fall, shared by the safety meter and the holding-by-holding view.
+  const [fallPct, setFallPct] = useState(0);
   const { limit, callLim, drawn, available } = useLoanNumbers();
   const marginCallStart = useApp((s) => s.loan.marginCallStart);
   const clock = useApp((s) => s.clock);
@@ -39,7 +43,7 @@ function Dashboard() {
   // Older saved states may already be in a call without a start date.
   useEffect(() => syncMarginCall(), [syncMarginCall]);
   // Alerts, cushion and fixes use the margin-call limit; "available" uses the lending limit.
-  const tier = drawn > 0 ? alertTier(cushion(drawn, callLim)) : "none";
+  const tier = drawn > 0 ? alertTier(cushion(drawn, callLim), cfg) : "none";
   // In a margin call the fix is the shortfall (what cures it); otherwise, back to a 25% cushion.
   const repayAmount =
     tier === "margin_call" ? Math.ceil(drawn - callLim) : Math.min(drawn, repayToSafe(drawn, callLim));
@@ -68,13 +72,13 @@ function Dashboard() {
   const seeSale = (source: string) => {
     track("fix_action", { fix: "see_sale", source });
     const c = cushion(drawn, callLim);
-    setSale({ open: true, fall: c < 0 ? 0 : Math.min(0.4, Math.ceil(Math.max(0, c) * 100 + 1) / 100) });
+    setSale({ open: true, fall: c < 0 ? 0 : Math.min(0.5, Math.ceil(Math.max(0, c) * 100 + 1) / 100) });
   };
-  const fixBtn = "pressable min-h-11 rounded-full px-4 text-[15px] font-medium";
+  const fixBtn = "pressable min-h-11 rounded-full px-4 text-[0.9375rem] font-medium";
 
   return (
     <div className="enter flex flex-col gap-4 px-5 pb-6 pt-6">
-      <h1 className="text-[24px] font-semibold">{t("dash.title")}</h1>
+      <h1 className="text-[1.5rem] font-semibold">{t("dash.title")}</h1>
 
       <AlertCard
         tier={tier}
@@ -92,7 +96,7 @@ function Dashboard() {
           <button
             type="button"
             onClick={() => openRepay("alert")}
-            className={`${fixBtn} ${tier === "margin_call" ? "border border-primary bg-card text-primary" : "bg-primary text-white"}`}
+            className={`${fixBtn} ${tier === "margin_call" ? "border border-primary bg-card text-primary" : "bg-primary text-on-primary"}`}
           >
             {t("fix.repay", { amount: formatINRShort(repayAmount) })}
           </button>
@@ -109,17 +113,17 @@ function Dashboard() {
 
       <SoldNotice />
 
-      <section className="rounded-2xl border border-border bg-card p-4">
-        <HealthGauge drawn={drawn} callLim={callLim} />
-        <dl className="mt-4 grid grid-cols-3 divide-x divide-border border-t border-border pt-3 text-center">
+      <section className="rounded-2xl bg-hero p-4 text-hero-ink">
+        <SafetyMeter drawn={drawn} callLim={callLim} fallPct={fallPct} onFall={setFallPct} />
+        <dl className="mt-4 grid grid-cols-3 divide-x divide-hero-track border-t border-hero-track pt-3 text-center">
           {[
             [t("dash.drawn"), drawn],
             [t("dash.limit"), limit],
             [t("dash.available"), available],
           ].map(([k, v]) => (
             <div key={k as string} className="px-1">
-              <dt className="text-[13px] text-ink-muted">{k}</dt>
-              <dd className="tabular text-[17px] font-semibold">{formatINRShort(v as number)}</dd>
+              <dt className="text-[0.8125rem] text-hero-muted">{k}</dt>
+              <dd className="tabular text-[1.0625rem] font-semibold">{formatINRShort(v as number)}</dd>
             </div>
           ))}
         </dl>
@@ -138,7 +142,7 @@ function Dashboard() {
             type="button"
             disabled={drawn <= 0}
             onClick={() => openRepay("actions")}
-            className="pressable min-h-11 rounded-full border border-border bg-card text-[15px] font-medium disabled:opacity-50"
+            className="pressable min-h-11 rounded-full border border-border bg-card text-[0.9375rem] font-medium disabled:opacity-50"
           >
             {t("dash.act.repay")}
           </button>
@@ -146,14 +150,15 @@ function Dashboard() {
             type="button"
             disabled={more.ids.length === 0}
             onClick={() => pledgeMore("actions")}
-            className="pressable min-h-11 rounded-full border border-border bg-card text-[15px] font-medium disabled:opacity-50"
+            className="pressable min-h-11 rounded-full border border-border bg-card text-[0.9375rem] font-medium disabled:opacity-50"
           >
             {t("dash.act.pledge")}
           </button>
         </div>
       </section>
 
-      {drawn > 0 && <WhatIf onSeeSale={(fall, holdingId) => setSale({ open: true, fall, holdingId })} />}
+      <LoanTimeline />
+      {drawn > 0 && <WhatIf fallPct={fallPct} onFall={setFallPct} onSeeSale={(fall, holdingId) => setSale({ open: true, fall, holdingId })} />}
       <InterestCard />
       <PayoutCard />
       <SellOrderCard onEdit={() => setSale((s) => ({ ...s, open: true }))} />
@@ -186,8 +191,8 @@ function LoanPageContent() {
       <span className="grid size-14 place-items-center rounded-full bg-primary-tint text-primary">
         <HandCoins aria-hidden size={26} strokeWidth={1.75} />
       </span>
-      <h1 className="text-[20px] font-semibold">{t("loan.empty.title")}</h1>
-      <p className="max-w-72 text-[15px] text-ink-muted">{t("loan.empty.body")}</p>
+      <h1 className="text-[1.25rem] font-semibold">{t("loan.empty.title")}</h1>
+      <p className="max-w-72 text-[0.9375rem] text-ink-muted">{t("loan.empty.body")}</p>
       <ButtonLink href="/eligibility" onClick={() => track("borrow_tapped", { from: "loan_tab" })} className="mt-3">
         {t("loan.empty.cta")}
       </ButtonLink>

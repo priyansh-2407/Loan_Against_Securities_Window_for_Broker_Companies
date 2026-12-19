@@ -8,6 +8,7 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   BadgeIndianRupee,
+  ChevronDown,
   Coins,
   Lock,
   OctagonAlert,
@@ -34,76 +35,20 @@ import {
   formatINRShort,
   formatPct,
   loanToValue,
-  nextDebitDate,
   pledgedValue,
   stress,
   type AlertTier,
   type Band,
 } from "@/lib/engine";
 import { useFormatDate, useT, type Key } from "@/lib/i18n";
-import { useApp, type Txn } from "@/lib/state/store";
+import { MAX_FALL } from "@/components/las/SafetyMeter";
+import { useApp, useLoanConfig, type Txn } from "@/lib/state/store";
 
 const TONE: Record<Band, { text: string; tint: string; stroke: string; Icon: typeof ShieldCheck }> = {
   green: { text: "text-safe", tint: "bg-safe-tint", stroke: "var(--safe)", Icon: ShieldCheck },
   amber: { text: "text-watch", tint: "bg-watch-tint", stroke: "var(--watch)", Icon: TriangleAlert },
   red: { text: "text-risk", tint: "bg-risk-tint", stroke: "var(--risk)", Icon: OctagonAlert },
 };
-
-/** Half-ring gauge of the safety cushion (against the margin-call limit), same bands as withdraw. */
-export function HealthGauge({ drawn, callLim }: { drawn: number; callLim: number }) {
-  const t = useT();
-  const c = cushion(drawn, callLim);
-  const band = cushionBand(c);
-  const pct = formatPct(Math.max(0, c));
-  const label = t(`wd.band.${band}` as Key);
-  const { text, tint, stroke, Icon } = TONE[band];
-  const fill = Math.min(1, Math.max(0, c));
-  return (
-    <div className="flex flex-col items-center">
-      <div
-        role="meter"
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={Math.round(fill * 100)}
-        aria-label={t("dash.gauge", { pct, band: label })}
-        className="relative w-full max-w-64"
-      >
-        <svg viewBox="0 0 200 112" className="w-full" aria-hidden>
-          <path d="M 14 100 A 86 86 0 0 1 186 100" fill="none" stroke="var(--surface-muted)" strokeWidth="16" strokeLinecap="round" />
-          <path
-            d="M 14 100 A 86 86 0 0 1 186 100"
-            fill="none"
-            stroke={stroke}
-            strokeWidth="16"
-            strokeLinecap="round"
-            pathLength={100}
-            strokeDasharray="100 200"
-            strokeDashoffset={100 - fill * 100}
-            className="gauge-arc"
-            style={{ opacity: fill > 0 ? 1 : 0 }}
-          />
-        </svg>
-        <div className="absolute inset-x-0 bottom-0 flex flex-col items-center">
-          <span className="tabular text-[40px] font-semibold leading-none tracking-tight">{pct}</span>
-          <span className={`mt-2 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[14px] font-semibold ${tint} ${text}`}>
-            <Icon aria-hidden size={16} strokeWidth={2} />
-            {label}
-          </span>
-        </div>
-      </div>
-      <p className="mt-1 text-[14px] text-ink-muted">{t("wd.cushion")}</p>
-      <p className="mt-2 text-balance text-center text-[15px]">
-        {drawn <= 0
-          ? t("wd.msg.empty")
-          : c < 0
-            ? t("wd.msg.over")
-            : c < 0.005
-              ? t("wd.msg.edge")
-              : t(`wd.msg.${band}` as Key, { pct })}
-      </p>
-    </div>
-  );
-}
 
 /** Tiered alert: what happened, what it means in ₹, and the fixes. Nothing at "none". */
 export function AlertCard({
@@ -144,34 +89,46 @@ export function AlertCard({
   const key = isCall ? "call" : tier;
   return (
     <section role="alert" className={`enter rounded-2xl border p-4 ${tone}`}>
-      <h2 className={`flex items-start gap-2 text-[17px] font-semibold ${ink}`}>
+      <h2 className={`flex items-start gap-2 text-[1.0625rem] font-semibold ${ink}`}>
         <Icon aria-hidden size={20} className="mt-0.5 shrink-0" />
         <span>
           {t(`alert.${key}.title` as Key, vars)}
           {isCall && daysLeft !== undefined && (
-            <span className="tabular ml-1.5 whitespace-nowrap rounded-full bg-risk px-2 py-0.5 align-middle text-[13px] font-semibold text-white">
+            <span className="tabular ml-1.5 whitespace-nowrap rounded-full bg-risk px-2 py-0.5 align-middle text-[0.8125rem] font-semibold text-on-risk">
               {daysLeft === 0 ? t("alert.call.leftZero") : daysLeft === 1 ? t("alert.call.leftOne") : t("alert.call.left", { n: daysLeft })}
             </span>
           )}
         </span>
       </h2>
-      <p className="mt-1.5 text-[15px] leading-snug text-ink">{t(`alert.${key}.body` as Key, vars)}</p>
+      <p className="mt-1.5 text-[0.9375rem] leading-snug text-ink">{t(`alert.${key}.body` as Key, vars)}</p>
       <div className="mt-3 flex flex-wrap gap-2">{children}</div>
     </section>
   );
 }
 
-/** "What if markets fall X%?" Stress all holdings or one, and see limit, cushion, LTV, shortfall. */
-export function WhatIf({ onSeeSale }: { onSeeSale: (fall: number, holdingId?: string) => void }) {
+/**
+ * "What if markets fall X%?" in detail: stress everything or one holding, and see limit, cushion,
+ * LTV, shortfall and each holding. Folded by default; the fall is shared with the safety meter.
+ */
+export function WhatIf({
+  fallPct,
+  onFall: setFallPct,
+  onSeeSale,
+}: {
+  fallPct: number;
+  onFall: (pct: number) => void;
+  onSeeSale: (fall: number, holdingId?: string) => void;
+}) {
   const t = useT();
   const name = useHoldingName();
   const holdings = useApp((s) => s.holdings);
   const loan = useApp((s) => s.loan);
-  const [fallPct, setFallPct] = useState(20);
+  const cfg = useLoanConfig();
+  const [open, setOpen] = useState(false);
   const [target, setTarget] = useState<string | undefined>(undefined);
   const pledged = holdings.filter((h) => loan.pledgedIds.includes(h.id));
   const fall = fallPct / 100;
-  const s = stress(holdings, loan.pledgedIds, loan.drawn, { fall, holdingId: target });
+  const s = stress(holdings, loan.pledgedIds, loan.drawn, { fall, holdingId: target }, cfg);
   const band = cushionBand(s.cushionAfter);
   const valueAfter = pledgedValue(s.holdingsAfter, loan.pledgedIds);
   const ltvAfter = loanToValue(loan.drawn, valueAfter);
@@ -180,24 +137,39 @@ export function WhatIf({ onSeeSale }: { onSeeSale: (fall: number, holdingId?: st
   const verdict =
     s.tierAfter === "margin_call"
       ? t("whatif.call", { amount: formatINR(s.shortfall) })
-      : t(`whatif.${s.tierAfter === "none" ? "ok" : s.tierAfter}` as Key);
+      : t(`whatif.${s.tierAfter === "none" ? "ok" : s.tierAfter}` as Key, { warn: formatPct(cfg.alert.amber) });
   // Box colour follows the cushion band shown in the stat above, so the two never disagree.
   const tone = TONE[band];
 
   return (
     <section className="rounded-2xl border border-border bg-card p-4">
-      <h2 className="text-[17px] font-semibold">{t("whatif.title")}</h2>
-      <p className="mt-1 text-[14px] text-ink-muted">{t("whatif.body")}</p>
+      <h2>
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => {
+            if (!open && fallPct === 0) setFallPct(20); // open on something worth seeing
+            setOpen(!open);
+          }}
+          className="flex min-h-11 w-full items-center justify-between gap-3 text-left text-[1.0625rem] font-semibold"
+        >
+          {t("whatif.title")}
+          <ChevronDown aria-hidden size={20} className={`shrink-0 text-ink-muted transition-transform duration-200 ${open ? "rotate-180" : ""}`} />
+        </button>
+      </h2>
+      <p className="text-[0.875rem] text-ink-muted">{t(open ? "whatif.body" : "whatif.closed")}</p>
+      {open && (
+        <div>
 
       <label className="mt-4 flex flex-col gap-1">
         <span className="flex items-baseline justify-between">
-          <span className="text-[15px] font-medium">{t("whatif.fall")}</span>
-          <span className="tabular text-[22px] font-semibold">{fallPct}%</span>
+          <span className="text-[0.9375rem] font-medium">{t("whatif.fall")}</span>
+          <span className="tabular text-[1.375rem] font-semibold">{fallPct}%</span>
         </span>
         <input
           type="range"
           min={0}
-          max={40}
+          max={MAX_FALL}
           step={1}
           value={fallPct}
           onChange={(e) => setFallPct(Number(e.target.value))}
@@ -205,14 +177,14 @@ export function WhatIf({ onSeeSale }: { onSeeSale: (fall: number, holdingId?: st
           data-vaul-no-drag
           className="range h-11 w-full"
         />
-        <span className="tabular flex justify-between text-[13px] text-ink-muted">
+        <span className="tabular flex justify-between text-[0.8125rem] text-ink-muted">
           <span>0%</span>
-          <span>40%</span>
+          <span>{MAX_FALL}%</span>
         </span>
       </label>
 
       <fieldset className="mt-3 min-w-0">
-        <legend className="mb-2 text-[14px] font-medium text-ink-muted">{t("whatif.which")}</legend>
+        <legend className="mb-2 text-[0.875rem] font-medium text-ink-muted">{t("whatif.which")}</legend>
         <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
           {[undefined, ...pledged.map((h) => h.id)].map((id) => {
             const h = pledged.find((x) => x.id === id);
@@ -223,8 +195,8 @@ export function WhatIf({ onSeeSale }: { onSeeSale: (fall: number, holdingId?: st
                 type="button"
                 aria-pressed={active}
                 onClick={() => setTarget(id)}
-                className={`pressable min-h-11 shrink-0 whitespace-nowrap rounded-full border px-4 text-[14px] font-medium ${
-                  active ? "border-primary bg-primary text-white" : "border-border bg-card text-ink"
+                className={`pressable min-h-11 shrink-0 whitespace-nowrap rounded-full border px-4 text-[0.875rem] font-medium ${
+                  active ? "border-primary bg-primary text-on-primary" : "border-border bg-card text-ink"
                 }`}
               >
                 {h ? h.short : t("whatif.all")}
@@ -253,9 +225,9 @@ export function WhatIf({ onSeeSale }: { onSeeSale: (fall: number, holdingId?: st
           tone={s.shortfall > 0 ? "text-risk" : undefined}
         />
       </dl>
-      <p className={`mt-3 rounded-xl px-3 py-2.5 text-[15px] font-medium ${tone.tint} ${tone.text}`}>{verdict}</p>
+      <p className={`mt-3 rounded-xl px-3 py-2.5 text-[0.9375rem] font-medium ${tone.tint} ${tone.text}`}>{verdict}</p>
 
-      <h3 className="mt-4 text-[14px] font-medium text-ink-muted">{t("whatif.byHolding")}</h3>
+      <h3 className="mt-4 text-[0.875rem] font-medium text-ink-muted">{t("whatif.byHolding")}</h3>
       <ul className="mt-1 divide-y divide-border">
         {pledged.map((h) => {
           const row = s.rows.find((r) => r.id === h.id)!;
@@ -263,27 +235,29 @@ export function WhatIf({ onSeeSale }: { onSeeSale: (fall: number, holdingId?: st
           return (
             <li key={h.id} className="flex items-start justify-between gap-3 py-2.5">
               <span className="min-w-0">
-                <span className={`line-clamp-2 text-[15px] ${hit ? "font-medium" : ""}`}>{name(h)}</span>
-                <span className="tabular block text-[13px] text-ink-muted">
+                <span className={`line-clamp-2 text-[0.9375rem] ${hit ? "font-medium" : ""}`}>{name(h)}</span>
+                <span className="tabular block text-[0.8125rem] text-ink-muted">
                   {t("whatif.canBorrow", { amount: formatINR(row.eligibleAfter) })}
                 </span>
               </span>
-              <span className="tabular shrink-0 text-right text-[15px]">
+              <span className="tabular shrink-0 text-right text-[0.9375rem]">
                 {formatINR(row.valueAfter)}
-                {hit && <span className="block text-[13px] text-risk">−{formatINR(row.valueBefore - row.valueAfter)}</span>}
+                {hit && <span className="block text-[0.8125rem] text-risk">−{formatINR(row.valueBefore - row.valueAfter)}</span>}
               </span>
             </li>
           );
         })}
       </ul>
-      <p className="mt-2 text-[13px] text-ink-muted">{t("whatif.stockNote")}</p>
+      <p className="mt-2 text-[0.8125rem] text-ink-muted">{t("whatif.stockNote")}</p>
       <button
         type="button"
         onClick={() => onSeeSale(fall, target)}
-        className="pressable mt-3 min-h-11 w-full rounded-full border border-primary text-[15px] font-medium text-primary active:bg-primary-tint"
+        className="pressable mt-3 min-h-11 w-full rounded-full border border-primary text-[0.9375rem] font-medium text-primary active:bg-primary-tint"
       >
         {t("fix.sale")}
       </button>
+        </div>
+      )}
     </section>
   );
 }
@@ -291,9 +265,9 @@ export function WhatIf({ onSeeSale }: { onSeeSale: (fall: number, holdingId?: st
 function Stat({ k, v, sub, tone }: { k: string; v: string; sub?: string; tone?: string }) {
   return (
     <div className="rounded-xl bg-surface-muted/60 px-3 py-2.5">
-      <dt className="text-[13px] text-ink-muted">{k}</dt>
-      <dd className={`tabular text-[20px] font-semibold leading-tight ${tone ?? ""}`}>{v}</dd>
-      {sub && <dd className="tabular text-[13px] text-ink-muted">{sub}</dd>}
+      <dt className="text-[0.8125rem] text-ink-muted">{k}</dt>
+      <dd className={`tabular text-[1.25rem] font-semibold leading-tight ${tone ?? ""}`}>{v}</dd>
+      {sub && <dd className="tabular text-[0.8125rem] text-ink-muted">{sub}</dd>}
     </div>
   );
 }
@@ -301,18 +275,14 @@ function Stat({ k, v, sub, tone }: { k: string; v: string; sub?: string; tone?: 
 /** Interest so far this month, next debit date and amount, rate. */
 export function InterestCard() {
   const t = useT();
-  const fmt = useFormatDate();
   const loan = useApp((s) => s.loan);
   const clock = useApp((s) => s.clock);
   if (loan.drawn <= 0 && !loan.ledger.some((e) => e.type === "withdraw")) return null;
   const since = loan.lastDebitDate ?? clock;
   const history = balanceHistory(loan.ledger);
   const sofar = accrue(history, since, clock);
-  const next = nextDebitDate(clock);
-  const nextAmount = accrue(history, since, next);
   const rows: [string, string][] = [
     [t("int.sofar"), formatINR(sofar)],
-    [t("int.next"), t("int.nextValue", { date: fmt(next), amount: formatINR(nextAmount) })],
     [t("int.rate"), t("int.rateValue", { rate: formatPct(CONFIG.annualRate, 1) })],
     [
       t("int.from"),
@@ -323,12 +293,12 @@ export function InterestCard() {
   ];
   return (
     <section className="rounded-2xl border border-border bg-card">
-      <h2 className="px-4 pt-4 text-[17px] font-semibold">{t("int.title")}</h2>
+      <h2 className="px-4 pt-4 text-[1.0625rem] font-semibold">{t("int.title")}</h2>
       <dl className="divide-y divide-border px-4 pb-1">
         {rows.map(([k, v]) => (
           <div key={k} className="flex items-start justify-between gap-4 py-3">
-            <dt className="shrink-0 text-[15px] text-ink-muted">{k}</dt>
-            <dd className="tabular text-balance text-right text-[15px] font-medium">{v}</dd>
+            <dt className="shrink-0 text-[0.9375rem] text-ink-muted">{k}</dt>
+            <dd className="tabular text-balance text-right text-[0.9375rem] font-medium">{v}</dd>
           </div>
         ))}
       </dl>
@@ -345,22 +315,22 @@ export function SellOrderCard({ onEdit }: { onEdit: () => void }) {
   return (
     <section className="rounded-2xl border border-border bg-card p-4">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-[17px] font-semibold">{t("order.title")}</h2>
+        <h2 className="text-[1.0625rem] font-semibold">{t("order.title")}</h2>
         <button
           type="button"
           onClick={onEdit}
-          className="pressable -mr-2 min-h-11 rounded-full px-3 text-[15px] font-medium text-primary active:bg-primary-tint"
+          className="pressable -mr-2 min-h-11 rounded-full px-3 text-[0.9375rem] font-medium text-primary active:bg-primary-tint"
         >
           {t("order.edit")}
         </button>
       </div>
-      <p className="text-[14px] text-ink-muted">{t("order.body")}</p>
+      <p className="text-[0.875rem] text-ink-muted">{t("order.body")}</p>
       <ol className="mt-3 flex flex-col gap-2">
         {order.map((id, i) => {
           const h = holdings.find((x) => x.id === id);
           return h ? (
-            <li key={id} className="flex items-center gap-2.5 text-[15px]">
-              <span className="tabular grid size-6 shrink-0 place-items-center rounded-full bg-primary-tint text-[13px] font-semibold text-primary">
+            <li key={id} className="flex items-center gap-2.5 text-[0.9375rem]">
+              <span className="tabular grid size-6 shrink-0 place-items-center rounded-full bg-primary-tint text-[0.8125rem] font-semibold text-primary">
                 {i + 1}
               </span>
               <span className="min-w-0 truncate">{name(h)}</span>
@@ -395,7 +365,7 @@ export function History() {
   const rows = [...ledger].reverse();
   return (
     <section className="rounded-2xl border border-border bg-card">
-      <h2 className="px-4 pt-4 text-[17px] font-semibold">{t("hist.title")}</h2>
+      <h2 className="px-4 pt-4 text-[1.0625rem] font-semibold">{t("hist.title")}</h2>
       <ul className="divide-y divide-border px-4 pb-1">
         {rows.map((e) => {
           const Icon = TXN_ICON[e.type];
@@ -406,10 +376,10 @@ export function History() {
                 <Icon aria-hidden size={18} />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block text-[15px]">{t(`hist.${e.type}` as Key)}</span>
+                <span className="block text-[0.9375rem]">{t(`hist.${e.type}` as Key)}</span>
                 {/* Interest helped by payouts: show both sources, so no number is hidden. */}
                 {e.type === "interest" && (
-                  <span className="tabular block text-[13px] text-ink-muted">
+                  <span className="tabular block text-[0.8125rem] text-ink-muted">
                     {!e.fromCredit
                       ? t("hist.fromBank")
                       : e.amount - e.fromCredit < 0.005
@@ -418,7 +388,7 @@ export function History() {
                   </span>
                 )}
                 {e.type === "forced_sale" && e.holdingId && (
-                  <span className="block text-[13px] text-ink-muted">
+                  <span className="block text-[0.8125rem] text-ink-muted">
                     {t("hist.soldNote", {
                       name: (() => {
                         const h = holdings.find((x) => x.id === e.holdingId);
@@ -428,9 +398,9 @@ export function History() {
                     })}
                   </span>
                 )}
-                <span className="block text-[13px] text-ink-muted">{fmt(e.date)}</span>
+                <span className="block text-[0.8125rem] text-ink-muted">{fmt(e.date)}</span>
               </span>
-              <span className="tabular shrink-0 text-[15px] font-medium">
+              <span className="tabular shrink-0 text-[0.9375rem] font-medium">
                 {e.type === "pledge" ? formatINR(e.amount) : `${sign}${formatINR(e.amount, e.type === "interest" ? 2 : 0)}`}
               </span>
             </li>
@@ -452,12 +422,12 @@ export function DemoControls() {
   const advanceClock = useApp((s) => s.advanceClock);
   const hasPayer = useApp((s) => s.loan.drawn > 0 && payoutHoldings(s.holdings, s.loan.pledgedIds).length > 0);
   const btn =
-    "pressable min-h-11 rounded-full border border-border bg-card px-3.5 text-[14px] font-medium text-ink active:bg-surface-muted";
+    "pressable min-h-11 rounded-full border border-border bg-card px-3.5 text-[0.875rem] font-medium text-ink active:bg-surface-muted";
   return (
     <section className="rounded-2xl border border-dashed border-ink-muted/40 bg-surface-muted/50 p-4">
-      <h2 className="text-[15px] font-semibold">{t("demo.title")}</h2>
-      <p className="text-[13px] text-ink-muted">{t("demo.body")}</p>
-      <p className="tabular mt-1 text-[13px] text-ink-muted">
+      <h2 className="text-[0.9375rem] font-semibold">{t("demo.title")}</h2>
+      <p className="text-[0.8125rem] text-ink-muted">{t("demo.body")}</p>
+      <p className="tabular mt-1 text-[0.8125rem] text-ink-muted">
         {t("demo.state", { date: fmt(clock), pct: `${move > 0 ? "+" : move < 0 ? "−" : ""}${formatPct(Math.abs(move), 1)}` })}
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
@@ -512,7 +482,7 @@ export function SoldNotice() {
   if (daysBetween(last, clock) > 30) return null;
   const total = sales.filter((e) => e.date === last).reduce((a, e) => a + e.amount, 0);
   return (
-    <section role="status" className="rounded-2xl border border-border bg-surface-muted p-4 text-[15px] leading-snug">
+    <section role="status" className="rounded-2xl border border-border bg-surface-muted p-4 text-[0.9375rem] leading-snug">
       {t("dash.sold", { total: formatINR(total), date: fmt(last) })}
     </section>
   );

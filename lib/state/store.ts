@@ -7,6 +7,7 @@ import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import type { AnalyticsEvent, EventName } from "@/lib/analytics/events";
 import { DEMO_PORTFOLIO, type DemoHolding } from "@/lib/data/portfolio";
+import { CONFIG, type Config } from "@/config/defaults";
 import {
   addDays,
   advanceLoan,
@@ -17,6 +18,8 @@ import {
 } from "@/lib/engine";
 
 export type Lang = "en" | "hi";
+export type Theme = "light" | "dark" | "system";
+export type TextSize = "normal" | "large" | "larger";
 export type CheckAnswer = "fixed" | "dont_know" | "add_or_sell" | "lender_takes_all";
 
 export interface Txn {
@@ -48,6 +51,12 @@ export interface LoanState {
 interface State {
   hydrated: boolean;
   lang: Lang;
+  /** False until the language is picked on first launch; Settings can change it later. */
+  langChosen: boolean;
+  theme: Theme;
+  textSize: TextSize;
+  /** Early-warning level chosen in Settings: cushion below this shows an alert. */
+  warnAt: number;
   /** 'completed' | 'skipped' once the first-time guide has been seen. */
   tutorial: "completed" | "skipped" | null;
   checkAnswer: CheckAnswer | null;
@@ -64,6 +73,7 @@ interface State {
   events: AnalyticsEvent[];
 
   setLang: (lang: Lang) => void;
+  setPrefs: (p: Partial<Pick<State, "theme" | "textSize" | "warnAt">>) => void;
   finishTutorial: (how: "completed" | "skipped") => void;
   answerCheck: (answer: CheckAnswer) => void;
   setCoachMarksDone: () => void;
@@ -108,6 +118,8 @@ const emptyLoan = (): LoanState => ({
 });
 
 const freshDemo = () => ({
+  langChosen: false,
+  warnAt: CONFIG.alert.amber as number,
   tutorial: null,
   checkAnswer: null,
   coachMarksDone: false,
@@ -124,10 +136,13 @@ export const useApp = create<State>()(
     (set, get) => ({
       hydrated: false,
       lang: "en",
+      theme: "light",
+      textSize: "normal",
       events: [],
       ...freshDemo(),
 
-      setLang: (lang) => set({ lang }),
+      setLang: (lang) => set({ lang, langChosen: true }),
+      setPrefs: (p) => set(p),
       finishTutorial: (how) => {
         set({ tutorial: how });
         get().track(how === "completed" ? "tutorial_completed" : "tutorial_skipped");
@@ -288,3 +303,9 @@ export const useApp = create<State>()(
     },
   ),
 );
+
+/** Config with the borrower's own early-warning level, for alertTier() and stress(). */
+export function useLoanConfig(): Config {
+  const warnAt = useApp((s) => s.warnAt);
+  return { ...CONFIG, alert: { ...CONFIG.alert, amber: warnAt } };
+}

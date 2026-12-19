@@ -1,23 +1,41 @@
 @import "tailwindcss";
 
-/* Design tokens: see design-system/MASTER.md. Light mode only. */
+/*
+ * Design tokens: see design-system/MASTER.md. Two themes, same names:
+ * light = warm and friendly, dark = premium dark. `data-theme` is set on <html> before first paint.
+ * Green / amber / red are reserved for safe / watch / risky. Holding colours (--h1…--h5) avoid them.
+ */
 :root {
-  --bg: #f8fafc;
+  color-scheme: light;
+  --bg: #fbf6ef;
   --card: #ffffff;
-  --ink: #0f172a;
-  --ink-muted: #475569;
-  --border: #e2e8f0;
-  --surface-muted: #eef2f6;
-  --primary: #1e3a8a;
-  --primary-press: #172f70;
-  --primary-tint: #eef2fb;
-  --safe: #15803d;
-  --safe-tint: #f0fdf4;
-  --watch: #b45309;
-  --watch-tint: #fffbeb;
-  --risk: #b91c1c;
-  --risk-tint: #fef2f2;
-  --info: #1d4ed8;
+  --ink: #2c2033;
+  --ink-muted: #655a70;
+  --border: #ece1d5;
+  --surface-muted: #f5ede3;
+  --primary: #4b3490;
+  --primary-press: #3b2876;
+  --primary-tint: #f0eafc;
+  --on-primary: #ffffff;
+  --hero: #e7defa;
+  --hero-ink: #2b1d4f;
+  --hero-muted: #574879;
+  --hero-track: #cfc0f0;
+  --safe: #17703a;
+  --safe-tint: #e8f5ea;
+  --watch: #96490a;
+  --watch-tint: #fdf0da;
+  --risk: #b3261e;
+  --risk-tint: #fdebe7;
+  --on-risk: #ffffff;
+  --overlay: rgb(44 32 51 / 0.45);
+  --h1: #6b52b5;
+  --h2: #b8578f;
+  --h3: #3f74bd;
+  --h4: #56698f;
+  --h5: #98775a;
+  --r-card: 22px;
+  --r-ctl: 16px;
 
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
@@ -25,6 +43,47 @@
 
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0e0f13;
+  --card: #191b21;
+  --ink: #f2efe8;
+  --ink-muted: #b5b0a5;
+  --border: #2f323b;
+  --surface-muted: #24262e;
+  --primary: #e0c48f;
+  --primary-press: #cbad74;
+  --primary-tint: #2d281d;
+  --on-primary: #241b08;
+  --hero: #1f2129;
+  --hero-ink: #f2efe8;
+  --hero-muted: #b5b0a5;
+  --hero-track: #383b46;
+  --safe: #7ccf95;
+  --safe-tint: #16281c;
+  --watch: #ff9f50;
+  --watch-tint: #33210f;
+  --risk: #ff8d80;
+  --risk-tint: #3a1a19;
+  --on-risk: #2b0705;
+  --overlay: rgb(0 0 0 / 0.62);
+  --h1: #8fa6c9;
+  --h2: #b79ac6;
+  --h3: #c99a80;
+  --h4: #7fb0b8;
+  --h5: #9a9eab;
+  --r-card: 14px;
+  --r-ctl: 10px;
+}
+
+/* Text size (Settings). Type and spacing are in rem, so everything scales together. */
+html[data-text="large"] {
+  font-size: 112.5%;
+}
+html[data-text="larger"] {
+  font-size: 125%;
 }
 
 @theme inline {
@@ -43,7 +102,20 @@
   --color-watch-tint: var(--watch-tint);
   --color-risk: var(--risk);
   --color-risk-tint: var(--risk-tint);
-  --color-info: var(--info);
+  --color-on-primary: var(--on-primary);
+  --color-on-risk: var(--on-risk);
+  --color-hero: var(--hero);
+  --color-hero-ink: var(--hero-ink);
+  --color-hero-muted: var(--hero-muted);
+  --color-hero-track: var(--hero-track);
+  --color-overlay: var(--overlay);
+  --color-h1: var(--h1);
+  --color-h2: var(--h2);
+  --color-h3: var(--h3);
+  --color-h4: var(--h4);
+  --color-h5: var(--h5);
+  --radius-2xl: var(--r-card);
+  --radius-xl: var(--r-ctl);
   --font-sans: var(--font-plex), var(--font-plex-deva), system-ui, sans-serif;
   --ease-out: var(--ease-out);
   --shadow-card: 0 1px 2px rgb(15 23 42 / 0.06);
@@ -61,7 +133,7 @@ html {
 body {
   color: var(--ink);
   font-family: var(--font-sans);
-  font-size: 16px;
+  font-size: 1rem;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
@@ -76,7 +148,7 @@ html[lang="hi"] body {
   input,
   textarea,
   select {
-    font-size: 16px; /* stops iOS zooming into inputs; never go below this */
+    font-size: max(16px, 1rem); /* stops iOS zooming into inputs; never go below this */
   }
 
   :focus-visible {
@@ -132,7 +204,7 @@ button,
   position: absolute;
   inset: -4px;
   border-radius: 16px;
-  box-shadow: 0 0 0 3px rgb(30 58 138 / 0.35);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 45%, transparent);
   animation: coach-pulse 1.6s ease-in-out infinite;
   pointer-events: none;
 }
@@ -201,5 +273,69 @@ button,
 @keyframes fade {
   from {
     opacity: 0;
+  }
+}
+
+/* Guide scenes: each plays once when its step opens (rare, first-time), then holds still. */
+.art-sway {
+  transform-origin: 120px 104px;
+  animation: art-sway 5s ease-in-out infinite;
+}
+@keyframes art-sway {
+  50% {
+    transform: rotate(3deg);
+  }
+}
+.scene-bar {
+  transform-box: fill-box;
+  transform-origin: bottom;
+  animation: scene-grow 520ms var(--ease-out) both;
+}
+@keyframes scene-grow {
+  from {
+    transform: scaleY(0.1);
+  }
+}
+.scene-pop {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: success-pop 380ms var(--ease-out) both;
+}
+.scene-coin {
+  animation: scene-coin 1400ms var(--ease-in-out) 250ms both;
+}
+@keyframes scene-coin {
+  50% {
+    transform: translate(52px, -34px);
+  }
+  100% {
+    transform: translate(110px, 20px);
+  }
+}
+/* Safety meter knob: follows the finger directly; only eases when it returns to today. */
+.meter-knob {
+  cursor: grab;
+}
+.meter-knob:focus {
+  outline: none;
+}
+.meter-focus {
+  opacity: 0;
+}
+.meter-knob:focus-visible .meter-focus {
+  opacity: 1;
+}
+.meter-return {
+  transition: transform 320ms var(--ease-out);
+}
+@media (prefers-reduced-motion: reduce) {
+  .art-sway,
+  .scene-bar,
+  .scene-pop {
+    animation: none;
+  }
+  .scene-coin {
+    animation: none;
+    transform: translate(110px, 20px);
   }
 }

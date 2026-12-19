@@ -50,8 +50,8 @@ function Payouts() {
       <>
         <FlowBar onBack={() => router.push("/loan")} />
         <main className="enter flex flex-1 flex-col items-center gap-3 px-6 pt-20 text-center">
-          <h1 className="text-balance text-[20px] font-semibold">{t("pay.none.title")}</h1>
-          <p className="max-w-72 text-[15px] text-ink-muted">{t(unpledgedPayer ? "pay.none.pledge" : "pay.none.body")}</p>
+          <h1 className="text-balance text-[1.25rem] font-semibold">{t("pay.none.title")}</h1>
+          <p className="max-w-72 text-[0.9375rem] text-ink-muted">{t(unpledgedPayer ? "pay.none.pledge" : "pay.none.body")}</p>
           <ButtonLink href={unpledgedPayer ? "/pledge" : "/loan"} className="mt-3">
             {t(unpledgedPayer ? "pay.none.cta" : "mc.none.cta")}
           </ButtonLink>
@@ -80,8 +80,8 @@ function Payouts() {
       <FlowBar onBack={() => router.push("/loan")} />
       <main className="enter flex flex-1 flex-col gap-4 px-5 pb-4 pt-2">
         <div>
-          <h1 className="text-balance text-[24px] font-semibold leading-tight">{t("pay.title")}</h1>
-          <p className="mt-1.5 text-[15px] text-ink-muted">{t("pay.body")}</p>
+          <h1 className="text-balance text-[1.5rem] font-semibold leading-tight">{t("pay.title")}</h1>
+          <p className="mt-1.5 text-[0.9375rem] text-ink-muted">{t("pay.body")}</p>
         </div>
 
         {payers.length > 0 && (
@@ -89,23 +89,23 @@ function Payouts() {
             <dl className="divide-y divide-border">
               {rows.map(([k, v]) => (
                 <div key={k} className="flex items-start justify-between gap-4 py-3">
-                  <dt className="shrink-0 text-[15px] text-ink-muted">{t(k)}</dt>
-                  <dd className="tabular text-balance text-right text-[15px] font-semibold">{v}</dd>
+                  <dt className="shrink-0 text-[0.9375rem] text-ink-muted">{t(k)}</dt>
+                  <dd className="tabular text-balance text-right text-[0.9375rem] font-semibold">{v}</dd>
                 </div>
               ))}
             </dl>
-            {loan.drawn <= 0 && <p className="text-[15px] leading-snug">{t("pay.noLoan")}</p>}
+            {loan.drawn <= 0 && <p className="text-[0.9375rem] leading-snug">{t("pay.noLoan")}</p>}
             {loan.drawn > 0 && (
               <>
                 <div aria-hidden className="h-2.5 overflow-hidden rounded-full bg-surface-muted">
                   <div className="h-full rounded-full bg-primary" style={{ width: `${o.share * 100}%` }} />
                 </div>
-                <p className="mt-2.5 text-[15px] leading-snug">
+                <p className="mt-2.5 text-[0.9375rem] leading-snug">
                   {o.share >= 1 ? t("pay.shareAll") : t("pay.share", { pct: formatPct(o.share) })}
                 </p>
               </>
             )}
-            <p className="mt-2 text-[13px] text-ink-muted">
+            <p className="mt-2 text-[0.8125rem] text-ink-muted">
               {t("pay.from", {
                 list: payers
                   .map((h) => t("pay.fromItem", { name: name(h), units: h.units.toLocaleString("en-IN"), rate: formatINR(h.payoutPerUnit ?? 0, 2) }))
@@ -118,15 +118,15 @@ function Payouts() {
         {(credit > 0 || loan.payoutMode !== "off") && (
           <section className="rounded-2xl border border-border bg-card p-4">
             <div className="flex items-baseline justify-between gap-3">
-              <h2 className="text-[15px] font-semibold">{t("pay.credit.title")}</h2>
-              <span className="tabular text-[20px] font-semibold">{formatINR(credit)}</span>
+              <h2 className="text-[0.9375rem] font-semibold">{t("pay.credit.title")}</h2>
+              <span className="tabular text-[1.25rem] font-semibold">{formatINR(credit)}</span>
             </div>
-            <p className="mt-1 text-[14px] text-ink-muted">{creditLine}</p>
+            <p className="mt-1 text-[0.875rem] text-ink-muted">{creditLine}</p>
           </section>
         )}
 
         <fieldset className="flex min-w-0 flex-col gap-2.5">
-          <legend className="mb-2.5 text-[17px] font-semibold">{t("pay.choose")}</legend>
+          <legend className="mb-2.5 text-[1.0625rem] font-semibold">{t("pay.choose")}</legend>
           {MODES.map((m) => {
             const on = mode === m;
             return (
@@ -146,15 +146,15 @@ function Payouts() {
                   {on && <span className="size-2.5 rounded-full bg-primary" />}
                 </span>
                 <span className="min-w-0">
-                  <span className="block text-[16px] font-semibold">{t(`pay.mode.${m}` as Key)}</span>
-                  <span className="tabular mt-0.5 block text-pretty text-[14px] leading-snug text-ink-muted">{detail[m]}</span>
+                  <span className="block text-[1rem] font-semibold">{t(`pay.mode.${m}` as Key)}</span>
+                  <span className="tabular mt-0.5 block text-pretty text-[0.875rem] leading-snug text-ink-muted">{detail[m]}</span>
                 </span>
               </label>
             );
           })}
         </fieldset>
 
-        <p className="text-[13px] leading-snug text-ink-muted">{t("pay.note")}</p>
+        <p className="text-[0.8125rem] leading-snug text-ink-muted">{t("pay.note")}</p>
         <DemoControls />
       </main>
       <StickyFooter screen="payouts">

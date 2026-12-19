@@ -129,3 +129,12 @@ export function cureDaysLeft(startIso: string, todayIso: string, cfg: Config = C
   // Clamped to 0…cureDays so a bad clock can never show "8 days left".
   return Math.min(cfg.cureDays, Math.max(0, daysBetween(todayIso, cureDeadline(startIso, cfg))));
 }
+
+/**
+ * How far markets must fall (all pledged holdings together) for the cushion to drop to `target`.
+ * After a fall f the limit is limit × (1 − f), so cushion = 1 − (1 − c) ÷ (1 − f). Solve for f.
+ * Example: 40% cushion today → 25% after a 20% fall, 0% (margin call) after a 40% fall.
+ */
+export function fallToCushion(current: number, target: number): number {
+  return Math.min(1, Math.max(0, 1 - (1 - current) / (1 - target)));
+}

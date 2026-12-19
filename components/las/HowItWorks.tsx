@@ -23,12 +23,12 @@ export function HowItWorksSheet({ open, onOpenChange }: { open: boolean; onOpenC
   ];
   return (
     <Sheet open={open} onOpenChange={onOpenChange} title={t("hiw.title")} description={t("hiw.intro")}>
-      <h3 className="text-[15px] font-semibold">{t("hiw.ltvHead")}</h3>
+      <h3 className="text-[0.9375rem] font-semibold">{t("hiw.ltvHead")}</h3>
       <dl className="mt-2 divide-y divide-border rounded-xl border border-border">
         {KINDS.map((k) => (
           <div key={k} className="px-3.5 py-2.5">
-            <dt className="text-[15px] font-medium">{t(`kind.${k}` as Key)}</dt>
-            <dd className="tabular text-pretty text-[14px] text-ink-muted">
+            <dt className="text-[0.9375rem] font-medium">{t(`kind.${k}` as Key)}</dt>
+            <dd className="tabular text-pretty text-[0.875rem] text-ink-muted">
               {CONFIG.ltv[k]
                 ? t("hiw.lendLine", {
                     lend: formatPct(CONFIG.ltv[k]),
@@ -37,18 +37,18 @@ export function HowItWorksSheet({ open, onOpenChange }: { open: boolean; onOpenC
                   })
                 : t("elig.notEligible")}
               {CONFIG.callLtv[k] > CONFIG.rbiCap[k] && CONFIG.rbiCap[k] > 0 && (
-                <span className="mt-1 block rounded-lg bg-watch-tint px-2 py-1.5 text-[13px] text-watch">{t("hiw.sharesNote")}</span>
+                <span className="mt-1 block rounded-lg bg-watch-tint px-2 py-1.5 text-[0.8125rem] text-watch">{t("hiw.sharesNote")}</span>
               )}
             </dd>
           </div>
         ))}
       </dl>
-      <p className="mt-2 text-[13px] text-ink-muted">{t("hiw.source")}</p>
+      <p className="mt-2 text-[0.8125rem] text-ink-muted">{t("hiw.source")}</p>
       <dl className="mt-4 flex flex-col gap-3">
         {rows.map(([k, v]) => (
           <div key={k}>
-            <dt className="text-[15px] font-semibold">{t(k)}</dt>
-            <dd className="text-[15px] text-ink-muted">{v}</dd>
+            <dt className="text-[0.9375rem] font-semibold">{t(k)}</dt>
+            <dd className="text-[0.9375rem] text-ink-muted">{v}</dd>
           </div>
         ))}
       </dl>

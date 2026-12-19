@@ -1,27 +1,11 @@
 "use client";
-/** App chrome: top bars, bottom nav, language toggle, help-call button, disclaimer footer. */
-import { ChevronLeft, Ellipsis, HandCoins, Headset, PieChart } from "lucide-react";
+/** App chrome: top bars, bottom nav, help-call button, disclaimer footer. */
+import { ChevronLeft, HandCoins, Headset, PieChart, Settings } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { useT } from "@/lib/i18n";
 import { useApp } from "@/lib/state/store";
-
-export function LangToggle() {
-  const t = useT();
-  const lang = useApp((s) => s.lang);
-  const setLang = useApp((s) => s.setLang);
-  return (
-    <button
-      type="button"
-      onClick={() => setLang(lang === "en" ? "hi" : "en")}
-      aria-label={t("lang.switchLabel")}
-      className="pressable min-h-11 rounded-full border border-border bg-card px-3.5 text-[15px] font-medium text-ink active:bg-surface-muted"
-    >
-      {t("lang.switch")}
-    </button>
-  );
-}
 
 /** "Need help? Request a call" — on every step of the borrow flow (simulated). */
 export function HelpCallButton({ screen }: { screen: string }) {
@@ -34,7 +18,7 @@ export function HelpCallButton({ screen }: { screen: string }) {
         track("help_requested", { screen });
         toast.success(t("help.toast"), { description: t("help.toastSub") });
       }}
-      className="pressable inline-flex min-h-11 items-center gap-2 self-center rounded-full px-4 text-[15px] font-medium text-primary active:bg-primary-tint"
+      className="pressable inline-flex min-h-11 items-center gap-2 self-center rounded-full px-4 text-[0.9375rem] font-medium text-primary active:bg-primary-tint"
     >
       <Headset aria-hidden size={18} strokeWidth={1.75} />
       {t("help.cta")}
@@ -42,7 +26,7 @@ export function HelpCallButton({ screen }: { screen: string }) {
   );
 }
 
-/** Top bar for multi-step flows: back, optional progress, language. */
+/** Top bar for multi-step flows: back and optional progress. Language lives in Settings. */
 export function FlowBar({
   onBack,
   progress,
@@ -82,7 +66,8 @@ export function FlowBar({
             </div>
           )}
         </div>
-        <LangToggle />
+        {/* Balances the back button, so the progress bar stays centred. */}
+        {progress !== undefined && <span aria-hidden className="w-11" />}
       </div>
     </header>
   );
@@ -101,13 +86,13 @@ export function StickyFooter({ children, screen }: { children: React.ReactNode; 
 
 export function Disclaimer() {
   const t = useT();
-  return <p className="px-5 py-4 text-center text-[13px] text-ink-muted">{t("footer.prototype")}</p>;
+  return <p className="px-5 py-4 text-center text-[0.8125rem] text-ink-muted">{t("footer.prototype")}</p>;
 }
 
 const TABS = [
   { href: "/", key: "nav.portfolio", Icon: PieChart },
   { href: "/loan", key: "nav.loan", Icon: HandCoins },
-  { href: "/more", key: "nav.more", Icon: Ellipsis },
+  { href: "/settings", key: "nav.settings", Icon: Settings },
 ] as const;
 
 export function BottomNav() {
@@ -126,7 +111,7 @@ export function BottomNav() {
               <Link
                 href={href}
                 aria-current={active ? "page" : undefined}
-                className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-[12px] font-medium ${
+                className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-[0.75rem] font-medium ${
                   active ? "text-primary" : "text-ink-muted"
                 }`}
               >

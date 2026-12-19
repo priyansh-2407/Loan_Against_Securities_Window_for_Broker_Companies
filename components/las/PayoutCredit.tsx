@@ -41,8 +41,8 @@ export function PayoutCard() {
         <Coins aria-hidden size={20} strokeWidth={1.75} />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[15px] font-semibold">{t(off ? "pay.card.offTitle" : (`pay.mode.${loan.payoutMode}` as Key))}</span>
-        <span className="tabular block text-pretty text-[14px] text-ink-muted">
+        <span className="block text-[0.9375rem] font-semibold">{t(off ? "pay.card.offTitle" : (`pay.mode.${loan.payoutMode}` as Key))}</span>
+        <span className="tabular block text-pretty text-[0.875rem] text-ink-muted">
           {credit > 0
             ? line
             : loan.drawn <= 0
