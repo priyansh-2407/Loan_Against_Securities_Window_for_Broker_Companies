@@ -312,22 +312,6 @@ button,
     transform: translate(110px, 20px);
   }
 }
-/* Safety meter knob: follows the finger directly; only eases when it returns to today. */
-.meter-knob {
-  cursor: grab;
-}
-.meter-knob:focus {
-  outline: none;
-}
-.meter-focus {
-  opacity: 0;
-}
-.meter-knob:focus-visible .meter-focus {
-  opacity: 1;
-}
-.meter-return {
-  transition: transform 320ms var(--ease-out);
-}
 @media (prefers-reduced-motion: reduce) {
   .art-sway,
   .scene-bar,

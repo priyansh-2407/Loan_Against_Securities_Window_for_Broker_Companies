@@ -35,8 +35,6 @@ function Dashboard() {
   const holdings = useApp((s) => s.holdings);
   const pledgedIds = useApp((s) => s.loan.pledgedIds);
   const cfg = useLoanConfig();
-  // Pretend market fall, shared by the safety meter and the holding-by-holding view.
-  const [fallPct, setFallPct] = useState(0);
   const { limit, callLim, drawn, available } = useLoanNumbers();
   const marginCallStart = useApp((s) => s.loan.marginCallStart);
   const clock = useApp((s) => s.clock);
@@ -52,7 +50,7 @@ function Dashboard() {
 
   const [repayOpen, setRepayOpen] = useState(false);
   const [repaySource, setRepaySource] = useState("actions");
-  const [sale, setSale] = useState<{ open: boolean; fall: number; holdingId?: string }>({ open: false, fall: 0.2 });
+  const [sale, setSale] = useState<{ open: boolean; fall: number; falls?: Record<string, number> }>({ open: false, fall: 0.2 });
 
   // Log each alert tier once when it first appears (not on every render).
   const lastTier = useRef<string>("none");
@@ -115,7 +113,7 @@ function Dashboard() {
       <SoldNotice />
 
       <section className="rounded-2xl bg-hero p-4 text-hero-ink">
-        <SafetyMeter drawn={drawn} callLim={callLim} fallPct={fallPct} onFall={setFallPct} />
+        <SafetyMeter drawn={drawn} callLim={callLim} />
         <dl className="mt-4 grid grid-cols-3 divide-x divide-hero-track border-t border-hero-track pt-3 text-center">
           {[
             [t("dash.drawn"), drawn],
@@ -157,7 +155,7 @@ function Dashboard() {
       </section>
 
       <LoanTimeline />
-      {drawn > 0 && <WhatIf fallPct={fallPct} onFall={setFallPct} onSeeSale={(fall, holdingId) => setSale({ open: true, fall, holdingId })} />}
+      {drawn > 0 && <WhatIf onSeeSale={(falls) => setSale({ open: true, fall: 0, falls })} />}
       <InterestCard />
       <PayoutCard />
       <SellOrderCard onEdit={() => setSale((s) => ({ ...s, open: true }))} />
@@ -169,7 +167,7 @@ function Dashboard() {
         open={sale.open}
         onOpenChange={(open) => setSale((s) => ({ ...s, open }))}
         fall={sale.fall}
-        holdingId={sale.holdingId}
+        falls={sale.falls}
       />
     </div>
   );

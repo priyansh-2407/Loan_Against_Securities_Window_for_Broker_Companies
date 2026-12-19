@@ -152,13 +152,13 @@ export function SaleSheet({
   open,
   onOpenChange,
   fall,
-  holdingId,
+  falls,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** The what-if fall to preview (fraction), and the one holding that falls, if any. */
+  /** The fall to preview (fraction) for everything, or `falls` with one per holding. */
   fall: number;
-  holdingId?: string;
+  falls?: Record<string, number>;
 }) {
   const t = useT();
   const name = useHoldingName();
@@ -170,9 +170,12 @@ export function SaleSheet({
   const changed = order.join() !== loan.sellOrder.join();
 
   // Sale plan at the stressed prices, in the order shown (so edits preview instantly).
-  const s = stress(holdings, loan.pledgedIds, loan.drawn, { fall, holdingId });
+  const s = stress(holdings, loan.pledgedIds, loan.drawn, falls ? { falls } : { fall });
   const plan = s.shortfall > 0 ? planForcedSale(s.holdingsAfter, order, loan.pledgedIds, loan.drawn) : null;
-  const pct = formatPct(fall);
+  // Same fall everywhere reads as "a 20% fall"; different falls read as "the falls you set".
+  const set = falls ? Object.values(falls) : [fall];
+  const mixed = set.some((f) => f !== set[0]);
+  const pct = formatPct(set[0] ?? 0);
 
   return (
     <Sheet
@@ -188,7 +191,7 @@ export function SaleSheet({
         <section>
           {plan ? (
             <>
-              <p className="text-[0.9375rem] font-medium">{t("sale.at", { pct })}</p>
+              <p className="text-[0.9375rem] font-medium">{t(mixed ? "sale.atMixed" : "sale.at", { pct })}</p>
               <ol className="mt-2 flex flex-col divide-y divide-border rounded-2xl border border-border bg-card">
                 {plan.sales.map((sale) => {
                   const h = holdings.find((x) => x.id === sale.holdingId);
@@ -216,7 +219,7 @@ export function SaleSheet({
               )}
             </>
           ) : (
-            <p className="rounded-xl bg-safe-tint px-3 py-2.5 text-[0.9375rem] text-safe">{t("sale.none", { pct })}</p>
+            <p className="rounded-xl bg-safe-tint px-3 py-2.5 text-[0.9375rem] text-safe">{t(mixed ? "sale.noneMixed" : "sale.none", { pct })}</p>
           )}
         </section>
         <section className="flex flex-col gap-2">

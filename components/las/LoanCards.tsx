@@ -8,7 +8,6 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   BadgeIndianRupee,
-  ChevronDown,
   Coins,
   Lock,
   OctagonAlert,
@@ -41,7 +40,6 @@ import {
   type Band,
 } from "@/lib/engine";
 import { useFormatDate, useT, type Key } from "@/lib/i18n";
-import { MAX_FALL } from "@/components/las/SafetyMeter";
 import { useApp, useLoanConfig, type Txn } from "@/lib/state/store";
 
 const TONE: Record<Band, { text: string; tint: string; stroke: string; Icon: typeof ShieldCheck }> = {
@@ -106,159 +104,150 @@ export function AlertCard({
   );
 }
 
+/** The sliders stop at 60%: about the Nifty's worst fall, in 2008. */
+const MAX_FALL = 60;
+
 /**
- * "What if markets fall X%?" in detail: stress everything or one holding, and see limit, cushion,
- * LTV, shortfall and each holding. Folded by default; the fall is shared with the safety meter.
+ * "What if markets fall?" Every pledged holding has its own slider, so different falls can be set
+ * at once and add up. "All holdings" moves them together. The result stays in view while sliding.
  */
-export function WhatIf({
-  fallPct,
-  onFall: setFallPct,
-  onSeeSale,
-}: {
-  fallPct: number;
-  onFall: (pct: number) => void;
-  onSeeSale: (fall: number, holdingId?: string) => void;
-}) {
+export function WhatIf({ onSeeSale }: { onSeeSale: (falls: Record<string, number>) => void }) {
   const t = useT();
   const name = useHoldingName();
   const holdings = useApp((s) => s.holdings);
   const loan = useApp((s) => s.loan);
   const cfg = useLoanConfig();
-  const [open, setOpen] = useState(false);
-  const [target, setTarget] = useState<string | undefined>(undefined);
   const pledged = holdings.filter((h) => loan.pledgedIds.includes(h.id));
-  const fall = fallPct / 100;
-  const s = stress(holdings, loan.pledgedIds, loan.drawn, { fall, holdingId: target }, cfg);
+  // Whole percents per holding id. Starts at a 20% fall for everything (the research question).
+  const [pcts, setPcts] = useState<Record<string, number>>(() => Object.fromEntries(pledged.map((h) => [h.id, 20])));
+  const pctOf = (id: string) => pcts[id] ?? 0;
+  const falls = Object.fromEntries(pledged.map((h) => [h.id, pctOf(h.id) / 100]));
+  const setAll = (pct: number) => setPcts(Object.fromEntries(pledged.map((h) => [h.id, pct])));
+
+  const s = stress(holdings, loan.pledgedIds, loan.drawn, { falls }, cfg);
   const band = cushionBand(s.cushionAfter);
+  const valueBefore = pledgedValue(holdings, loan.pledgedIds);
   const valueAfter = pledgedValue(s.holdingsAfter, loan.pledgedIds);
   const ltvAfter = loanToValue(loan.drawn, valueAfter);
   // Margin-call line as a share of value (weighted margin-call LTV of what's pledged).
   const ltvMax = valueAfter > 0 ? s.callLimitAfter / valueAfter : 0;
+  const mixed = pledged.some((h) => pctOf(h.id) !== pctOf(pledged[0].id));
+  // With different falls, the top slider rests at the overall fall in value.
+  const overall = valueBefore > 0 ? Math.round((1 - valueAfter / valueBefore) * 100) : 0;
+  const anyFall = pledged.some((h) => pctOf(h.id) > 0);
   const verdict =
     s.tierAfter === "margin_call"
       ? t("whatif.call", { amount: formatINR(s.shortfall) })
-      : t(`whatif.${s.tierAfter === "none" ? "ok" : s.tierAfter}` as Key, { warn: formatPct(cfg.alert.amber) });
-  // Box colour follows the cushion band shown in the stat above, so the two never disagree.
-  const tone = TONE[band];
+      : t(`whatif.${s.tierAfter !== "none" ? s.tierAfter : band === "green" ? "ok" : "thin"}` as Key, { warn: formatPct(cfg.alert.amber) });
+  // Box colour follows the cushion band, so the two never disagree.
+  const { text, tint, Icon } = TONE[band];
 
   return (
     <section className="rounded-2xl border border-border bg-card p-4">
-      <h2>
-        <button
-          type="button"
-          aria-expanded={open}
-          onClick={() => {
-            if (!open && fallPct === 0) setFallPct(20); // open on something worth seeing
-            setOpen(!open);
-          }}
-          className="flex min-h-11 w-full items-center justify-between gap-3 text-left text-[1.0625rem] font-semibold"
-        >
-          {t("whatif.title")}
-          <ChevronDown aria-hidden size={20} className={`shrink-0 text-ink-muted transition-transform duration-200 ${open ? "rotate-180" : ""}`} />
-        </button>
-      </h2>
-      <p className="text-[0.875rem] text-ink-muted">{t(open ? "whatif.body" : "whatif.closed")}</p>
-      {open && (
-        <div>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-[1.0625rem] font-semibold">{t("whatif.title")}</h2>
+        {anyFall && (
+          <button
+            type="button"
+            onClick={() => setAll(0)}
+            className="pressable -mr-2 min-h-11 shrink-0 rounded-full px-3 text-[0.9375rem] font-medium text-primary active:bg-primary-tint"
+          >
+            {t("whatif.reset")}
+          </button>
+        )}
+      </div>
+      <p className="text-[0.875rem] text-ink-muted">{t("whatif.body")}</p>
 
-      <label className="mt-4 flex flex-col gap-1">
-        <span className="flex items-baseline justify-between">
-          <span className="text-[0.9375rem] font-medium">{t("whatif.fall")}</span>
-          <span className="tabular text-[1.375rem] font-semibold">{fallPct}%</span>
-        </span>
-        <input
-          type="range"
-          min={0}
-          max={MAX_FALL}
-          step={1}
-          value={fallPct}
-          onChange={(e) => setFallPct(Number(e.target.value))}
-          aria-valuetext={`${fallPct}%`}
-          data-vaul-no-drag
-          className="range h-11 w-full"
-        />
-        <span className="tabular flex justify-between text-[0.8125rem] text-ink-muted">
-          <span>0%</span>
-          <span>{MAX_FALL}%</span>
-        </span>
-      </label>
-
-      <fieldset className="mt-3 min-w-0">
-        <legend className="mb-2 text-[0.875rem] font-medium text-ink-muted">{t("whatif.which")}</legend>
-        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
-          {[undefined, ...pledged.map((h) => h.id)].map((id) => {
-            const h = pledged.find((x) => x.id === id);
-            const active = target === id;
-            return (
-              <button
-                key={id ?? "all"}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setTarget(id)}
-                className={`pressable min-h-11 shrink-0 whitespace-nowrap rounded-full border px-4 text-[0.875rem] font-medium ${
-                  active ? "border-primary bg-primary text-on-primary" : "border-border bg-card text-ink"
-                }`}
-              >
-                {h ? h.short : t("whatif.all")}
-              </button>
-            );
-          })}
+      {/* Sticky: the answer stays visible while you move a slider further down. */}
+      <div className="sticky top-0 z-[1] -mx-4 bg-card px-4 py-3">
+        <div aria-live="polite" className={`rounded-xl px-3 py-2.5 ${tint} ${text}`}>
+          <p className="tabular flex items-center gap-1.5 text-[1.0625rem] font-semibold">
+            <Icon aria-hidden size={18} strokeWidth={2} className="shrink-0" />
+            {t("whatif.result", { pct: formatPct(Math.max(0, s.cushionAfter)), band: s.cushionAfter < 0 ? t("meter.call") : t(`wd.band.${band}` as Key) })}
+          </p>
+          {/* Two lines reserved, so the sliders don't jump when the message changes. */}
+          <p className="tabular mt-0.5 min-h-[2.75em] text-[0.875rem] leading-snug">{verdict}</p>
         </div>
-      </fieldset>
+      </div>
 
-      <dl className="mt-4 grid grid-cols-2 gap-2">
-        <Stat k={t("whatif.limit")} v={formatINRShort(s.limitAfter)} sub={t("whatif.was", { amount: formatINRShort(s.limitBefore) })} />
-        <Stat
-          k={t("whatif.cushion")}
-          v={formatPct(Math.max(0, s.cushionAfter))}
-          sub={t(`wd.band.${band}` as Key)}
-          tone={TONE[band].text}
-        />
-        <Stat
-          k={t("whatif.ltv")}
-          v={formatPct(ltvAfter)}
-          sub={t("whatif.ltvMax", { max: formatPct(ltvMax) })}
-        />
-        <Stat
-          k={t("whatif.short")}
-          v={s.shortfall > 0 ? formatINR(s.shortfall) : t("whatif.none")}
-          tone={s.shortfall > 0 ? "text-risk" : undefined}
-        />
-      </dl>
-      <p className={`mt-3 rounded-xl px-3 py-2.5 text-[0.9375rem] font-medium ${tone.tint} ${tone.text}`}>{verdict}</p>
-
-      <h3 className="mt-4 text-[0.875rem] font-medium text-ink-muted">{t("whatif.byHolding")}</h3>
-      <ul className="mt-1 divide-y divide-border">
+      <FallSlider
+        label={t("whatif.all")}
+        value={mixed ? Math.min(MAX_FALL, overall) : pctOf(pledged[0]?.id)}
+        text={mixed ? t("whatif.mixed", { pct: `${overall}%` }) : undefined}
+        onChange={setAll}
+        strong
+      />
+      <ul className="mt-1 divide-y divide-border border-t border-border">
         {pledged.map((h) => {
           const row = s.rows.find((r) => r.id === h.id)!;
-          const hit = row.valueAfter < row.valueBefore;
           return (
-            <li key={h.id} className="flex items-start justify-between gap-3 py-2.5">
-              <span className="min-w-0">
-                <span className={`line-clamp-2 text-[0.9375rem] ${hit ? "font-medium" : ""}`}>{name(h)}</span>
-                <span className="tabular block text-[0.8125rem] text-ink-muted">
-                  {t("whatif.canBorrow", { amount: formatINR(row.eligibleAfter) })}
-                </span>
-              </span>
-              <span className="tabular shrink-0 text-right text-[0.9375rem]">
-                {formatINR(row.valueAfter)}
-                {hit && <span className="block text-[0.8125rem] text-risk">−{formatINR(row.valueBefore - row.valueAfter)}</span>}
-              </span>
+            <li key={h.id} className="pt-3">
+              <FallSlider
+                label={name(h)}
+                value={pctOf(h.id)}
+                onChange={(v) => setPcts((p) => ({ ...p, [h.id]: v }))}
+                note={
+                  row.valueAfter < row.valueBefore
+                    ? `${formatINR(row.valueBefore)} → ${formatINR(row.valueAfter)}`
+                    : formatINR(row.valueBefore)
+                }
+              />
             </li>
           );
         })}
       </ul>
-      <p className="mt-2 text-[0.8125rem] text-ink-muted">{t("whatif.stockNote")}</p>
+
+      <dl className="mt-2 grid grid-cols-2 gap-2">
+        <Stat k={t("whatif.limit")} v={formatINRShort(s.limitAfter)} sub={t("whatif.was", { amount: formatINRShort(s.limitBefore) })} />
+        <Stat k={t("whatif.ltv")} v={formatPct(ltvAfter)} sub={t("whatif.ltvMax", { max: formatPct(ltvMax) })} />
+      </dl>
       <button
         type="button"
-        onClick={() => onSeeSale(fall, target)}
-        className="pressable mt-3 min-h-11 w-full rounded-full border border-primary text-[0.9375rem] font-medium text-primary active:bg-primary-tint"
+        onClick={() => onSeeSale(falls)}
+        className="pressable mt-3 min-h-11 w-full rounded-full border border-border bg-card text-[0.9375rem] font-medium text-primary"
       >
         {t("fix.sale")}
       </button>
-        </div>
-      )}
     </section>
+  );
+}
+
+function FallSlider({
+  label,
+  value,
+  text,
+  note,
+  strong,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  /** Shown instead of "−20%" when holdings have different falls. */
+  text?: string;
+  note?: string;
+  strong?: boolean;
+  onChange: (pct: number) => void;
+}) {
+  const shown = text ?? (value > 0 ? `−${value}%` : "0%");
+  return (
+    <label className="block">
+      <span className="flex items-baseline justify-between gap-3">
+        <span className={`min-w-0 text-[0.9375rem] leading-snug ${strong ? "font-semibold" : "font-medium"}`}>{label}</span>
+        <span className="tabular shrink-0 text-[1.0625rem] font-semibold">{shown}</span>
+      </span>
+      {note && <span className="tabular block text-[0.8125rem] text-ink-muted">{note}</span>}
+      <input
+        type="range"
+        min={0}
+        max={MAX_FALL}
+        step={1}
+        value={value}
+        aria-label={label}
+        aria-valuetext={shown}
+        onChange={(e) => onChange(Number(e.target.value))}
+        className="range h-11 w-full"
+      />
+    </label>
   );
 }
 
@@ -355,19 +344,24 @@ const TXN_ICON: Record<Txn["type"], typeof Lock> = {
 };
 
 /** Transaction history, newest first. */
+/** Latest entries shown first; "Show more" adds 10 at a time. */
+const RECENT = 5;
+
 export function History() {
   const t = useT();
   const fmt = useFormatDate();
   const name = useHoldingName();
   const holdings = useApp((s) => s.holdings);
   const ledger = useApp((s) => s.loan.ledger);
+  const [shown, setShown] = useState(RECENT);
   if (ledger.length === 0) return null;
-  const rows = [...ledger].reverse();
+  const rows = [...ledger].reverse(); // newest first
+  const left = rows.length - shown;
   return (
     <section className="rounded-2xl border border-border bg-card">
       <h2 className="px-4 pt-4 text-[1.0625rem] font-semibold">{t("hist.title")}</h2>
       <ul className="divide-y divide-border px-4 pb-1">
-        {rows.map((e) => {
+        {rows.slice(0, shown).map((e) => {
           const Icon = TXN_ICON[e.type];
           const sign = e.type === "withdraw" ? "+" : ["repay", "forced_sale", "credit_principal"].includes(e.type) ? "−" : "";
           return (
@@ -407,6 +401,15 @@ export function History() {
           );
         })}
       </ul>
+      {rows.length > RECENT && (
+        <button
+          type="button"
+          onClick={() => setShown(left > 0 ? shown + 10 : RECENT)}
+          className="flex min-h-12 w-full items-center justify-center rounded-b-2xl border-t border-border text-[0.9375rem] font-medium text-primary active:bg-surface-muted"
+        >
+          {left > 0 ? t("hist.more", { n: left }) : t("hist.less")}
+        </button>
+      )}
     </section>
   );
 }

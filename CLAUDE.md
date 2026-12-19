@@ -98,7 +98,7 @@ This is a **prototype with a simulated lender**. No real money, no real lending,
 
 ### F5. Loan health dashboard
 - **Health gauge** showing the cushion %, with the same colours as F4.
-- **"What if markets fall X%?" slider** (0–40%): shows new LTV, shortfall in ₹ if any, and **per-holding impact** (single stocks can fall more than funds; let the user stress one holding at a time too).
+- **"What if markets fall X%?" sliders** (0–60%): one for all holdings and **one per pledged holding**, so different falls can be set together and add up (single stocks can fall more than funds). Shows new cushion, LTV and shortfall in ₹ if any. The health gauge is a reading only, not draggable.
 - **Tiered alerts:** amber when cushion < 15%, red when < 5%, each with one-tap fixes: pledge more, repay part, or see what would be sold.
 - Drawn amount, available limit, interest accrued, next interest debit date, transaction history.
 

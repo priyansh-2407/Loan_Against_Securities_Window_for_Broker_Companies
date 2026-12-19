@@ -44,7 +44,7 @@ Lucide, 20–24px, 1.75 stroke. Never use emoji as icons.
 - UI moves in 150–250ms on `cubic-bezier(0.23, 1, 0.32, 1)`. Vaul sheets take about 400ms.
 - Animate only `transform` and `opacity`. The cushion bar uses `scaleX`.
 - Illustrations (`components/las/Art.tsx`) use theme colours. Guide scenes play once, then hold still.
-- The safety meter tracks the finger 1:1 with no transition; it only eases when returning to today.
+- The safety dial is a reading, not a control. Falls are tried in one place: the what-if sliders, one per holding.
 - Nothing animates per keystroke except the cushion bar.
 - All motion is interruptible. `prefers-reduced-motion` gets instant state changes.
 

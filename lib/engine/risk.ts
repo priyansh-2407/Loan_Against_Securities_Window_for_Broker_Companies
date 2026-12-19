@@ -47,12 +47,8 @@ export function marginCall(drawn: number, limit: number): { inCall: boolean; sho
   return { inCall: shortfall > 0, shortfall };
 }
 
-export interface StressInput {
-  /** Fall as a fraction, e.g. 0.2 for 20%. */
-  fall: number;
-  /** If set, only this holding falls; otherwise all holdings fall. */
-  holdingId?: string;
-}
+/** Falls are fractions (0.2 = 20%): one for everything, or one per holding id (missing = no fall). */
+export type StressInput = { fall: number } | { falls: Readonly<Record<string, number>> };
 
 export interface StressRow {
   id: string;
@@ -79,7 +75,7 @@ export interface StressResult {
 }
 
 /**
- * Apply a % fall to all holdings or one holding, and recompute both limits, the cushion
+ * Apply a % fall to all holdings, or a different fall to each, and recompute both limits, the cushion
  * (measured against the margin-call limit) and any shortfall.
  */
 export function stress(
@@ -89,11 +85,12 @@ export function stress(
   input: StressInput,
   cfg: Config = CONFIG,
 ): StressResult {
-  const fall = Math.min(1, Math.max(0, input.fall));
+  const fallOf = (id: string) => Math.min(1, Math.max(0, "falls" in input ? (input.falls[id] ?? 0) : input.fall));
   const pledged = new Set(pledgedIds);
-  const holdingsAfter = holdings.map((h) =>
-    input.holdingId === undefined || input.holdingId === h.id ? { ...h, price: h.price * (1 - fall) } : h,
-  );
+  const holdingsAfter = holdings.map((h) => {
+    const fall = fallOf(h.id);
+    return fall > 0 ? { ...h, price: h.price * (1 - fall) } : h;
+  });
   const rows = holdings.map((h, i) => ({
     id: h.id,
     pledged: pledged.has(h.id),
@@ -128,13 +125,4 @@ export function cureDeadline(startIso: string, cfg: Config = CONFIG): string {
 export function cureDaysLeft(startIso: string, todayIso: string, cfg: Config = CONFIG): number {
   // Clamped to 0…cureDays so a bad clock can never show "8 days left".
   return Math.min(cfg.cureDays, Math.max(0, daysBetween(todayIso, cureDeadline(startIso, cfg))));
-}
-
-/**
- * How far markets must fall (all pledged holdings together) for the cushion to drop to `target`.
- * After a fall f the limit is limit × (1 − f), so cushion = 1 − (1 − c) ÷ (1 − f). Solve for f.
- * Example: 40% cushion today → 25% after a 20% fall, 0% (margin call) after a 40% fall.
- */
-export function fallToCushion(current: number, target: number): number {
-  return Math.min(1, Math.max(0, 1 - (1 - current) / (1 - target)));
 }

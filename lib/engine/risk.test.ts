@@ -77,7 +77,7 @@ describe("stress test", () => {
   });
 
   it("one holding: RELIANCE −30% → ₹2.5L becomes ₹1.75L, lend ₹87,500, margin call ₹1,09,375; others unchanged", () => {
-    const r = stress([eq, rel], ["eq", "rel"], 150000, { fall: 0.3, holdingId: "rel" });
+    const r = stress([eq, rel], ["eq", "rel"], 150000, { falls: { rel: 0.3 } });
     const relRow = r.rows.find((x) => x.id === "rel")!;
     const eqRow = r.rows.find((x) => x.id === "eq")!;
     expect(relRow.valueAfter).toBeCloseTo(175000);
@@ -85,6 +85,21 @@ describe("stress test", () => {
     expect(eqRow.valueAfter).toBe(eqRow.valueBefore);
     expect(r.limitAfter).toBeCloseTo(187500); // 1,00,000 + 87,500
     expect(r.callLimitAfter).toBeCloseTo(229375); // 1,20,000 + 1,09,375
+  });
+
+  it("two falls add up: index fund −10% and RELIANCE −30% → margin-call limit ₹1,08,000 + ₹1,09,375", () => {
+    const r = stress([eq, rel], ["eq", "rel"], 220000, { falls: { eq: 0.1, rel: 0.3 } });
+    expect(r.limitAfter).toBeCloseTo(177500); // 90,000 + 87,500
+    expect(r.callLimitAfter).toBeCloseTo(217375);
+    expect(r.shortfall).toBeCloseTo(2625); // 2,20,000 − 2,17,375
+    // Either fall alone would not cause a margin call.
+    expect(stress([eq, rel], ["eq", "rel"], 220000, { falls: { eq: 0.1 } }).shortfall).toBe(0);
+    expect(stress([eq, rel], ["eq", "rel"], 220000, { falls: { rel: 0.3 } }).shortfall).toBe(0);
+  });
+
+  it("the same fall set on every holding equals one market-wide fall", () => {
+    const each = stress([eq, liq], ["eq", "liq"], 140000, { falls: { eq: 0.4, liq: 0.4 } });
+    expect(each).toEqual(stress([eq, liq], ["eq", "liq"], 140000, { fall: 0.4 }));
   });
 
   it("40% fall pushes ₹1.4L drawn into a margin call: margin-call limit ₹2.05L → ₹1.23L, ₹17,000 short", () => {
@@ -95,7 +110,7 @@ describe("stress test", () => {
   });
 
   it("an unpledged holding falling doesn't change either limit", () => {
-    const r = stress([eq, rel], ["eq"], 50000, { fall: 0.4, holdingId: "rel" });
+    const r = stress([eq, rel], ["eq"], 50000, { falls: { rel: 0.4 } });
     expect(r.limitAfter).toBe(r.limitBefore);
     expect(r.callLimitAfter).toBe(r.callLimitBefore);
   });
