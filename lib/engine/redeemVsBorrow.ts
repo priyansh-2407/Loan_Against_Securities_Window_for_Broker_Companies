@@ -71,6 +71,16 @@ export function redeemCosts(
   return { exitLoad: round2(exitLoad), tax: round2(tax) };
 }
 
+/**
+ * Why the tax estimate is ₹0, so the screen can say so instead of leaving it out. Null if there is tax.
+ * Held over a year, gains up to ₹1.25 lakh a year are exempt: ₹2,05,704 worth bought for ₹1,70,520
+ * is a ₹35,184 gain → "exemption".
+ */
+export function zeroTaxReason(h: Holding, amount: number, today: string, cfg: Config = CONFIG): "no_gain" | "exemption" | null {
+  if (h.price <= h.avgCost) return "no_gain";
+  return redeemCosts(h, amount, today, cfg).tax > 0 ? null : "exemption";
+}
+
 function growth(amount: number, yearly: number, months: number): number {
   return amount * (Math.pow(1 + yearly, months / 12) - 1);
 }

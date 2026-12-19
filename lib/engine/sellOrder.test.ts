@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { callLimit } from "./eligibility";
 import { mk } from "./fixtures";
-import { costToCover, defaultSellOrder, planForcedSale, suggestReserve } from "./sellOrder";
+import { defaultSellOrder, planForcedSale, suggestReserve } from "./sellOrder";
 
 describe("planForcedSale: x = shortfall ÷ (price × (1 − lending LTV))", () => {
   // The shortfall is measured to the LENDING limit: equity 50%, liquid 80%, shares 50%.
@@ -90,13 +90,6 @@ describe("planForcedSale: x = shortfall ÷ (price × (1 − lending LTV))", () =
     expect(p.uncovered).toBe(0);
     expect(p.loanAfter).toBeLessThanOrEqual(p.limitAfter + 1e-6);
   });
-});
-
-describe("costToCover ₹10k shortfall (sell-order hint): ₹10k ÷ (1 − lending LTV)", () => {
-  it("equity fund (50%) → ₹20,000", () => expect(costToCover(mk("a", "equity_mf", 1, 1))).toBeCloseTo(20000));
-  it("liquid fund (80%) → ₹50,000", () => expect(costToCover(mk("a", "liquid_mf", 1, 1))).toBeCloseTo(50000));
-  it("listed share (50%) → ₹20,000", () => expect(costToCover(mk("a", "share", 1, 1))).toBeCloseTo(20000));
-  it("REIT (50%) → ₹20,000", () => expect(costToCover(mk("a", "reit", 1, 1))).toBeCloseTo(20000));
 });
 
 describe("defaultSellOrder: least volatile first", () => {

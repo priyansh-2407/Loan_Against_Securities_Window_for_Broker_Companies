@@ -150,11 +150,10 @@ export const en = {
   "pledge.reserve.amount": "It could add {amount} to your limit later.",
   "pledge.select.cta": "Continue",
   "pledge.order.title": "If a shortfall isn't fixed in 7 days, sell in this order",
-  "pledge.order.body": "The lender sells only what's needed to cover the shortfall, and has the final say if your order isn't enough.",
+  "pledge.order.body": "The lender sells only enough to bring your loan back within your limit, and has the final say if your order isn't enough.",
   "pledge.order.hint": "Steadiest first. Drag the handle or use the arrows to change it.",
-  "pledge.order.cover": "{amount} sold per ₹10k short",
-  "pledge.order.exitLoad": "Exit load applies",
-  "pledge.order.tax": "Tax on gains ~{amount}",
+  "pledge.order.exitLoad": "Exit load about {amount}",
+  "pledge.order.tax": "Tax on gains about {amount}",
   "pledge.order.up": "Move {name} up",
   "pledge.order.down": "Move {name} down",
   "pledge.order.drag": "Drag to reorder {name}",
@@ -653,6 +652,9 @@ export const en = {
   "pledge.done.safe": "You can borrow this and stay in the safe zone",
   "pledge.done.safeBody": "That keeps a {pct} safety cushion. You pay no interest until you take money out.",
   "pledge.done.full": "Your full limit is {limit}. Using all of it leaves a cushion of only {pct}.",
+  "pledge.order.more": "Expect more to be sold than you're short by, because selling also lowers your limit. Liquid funds need the most sold. Costs below are estimates if all of it were sold.",
+  "pledge.order.tax0.exemption": "₹0 tax: the gain is within the ₹1.25 lakh yearly exemption",
+  "pledge.order.tax0.no_gain": "₹0 tax: no gain to tax",
 };
 
 export type Key = keyof typeof en;

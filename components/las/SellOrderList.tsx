@@ -25,7 +25,7 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import { ChevronDown, ChevronUp, GripVertical } from "lucide-react";
 import type { DemoHolding } from "@/lib/data/portfolio";
-import { costToCover, formatINRShort, redeemCosts } from "@/lib/engine";
+import { formatINR, holdingValue, redeemCosts, zeroTaxReason } from "@/lib/engine";
 import { useT } from "@/lib/i18n";
 import { useApp } from "@/lib/state/store";
 import { useHoldingName } from "./Holding";
@@ -39,6 +39,7 @@ export function SellOrderList({
   order: string[];
   onChange: (order: string[]) => void;
 }) {
+  const t = useT();
   const sensors = useSensors(
     useSensor(PointerSensor),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
@@ -53,6 +54,8 @@ export function SellOrderList({
   const move = (i: number, dir: -1 | 1) => onChange(arrayMove(order, i, i + dir));
 
   return (
+    <>
+    <p className="text-pretty text-[0.875rem] text-ink-muted">{t("pledge.order.more")}</p>
     <DndContext
       sensors={sensors}
       collisionDetection={closestCenter}
@@ -76,6 +79,7 @@ export function SellOrderList({
         </ol>
       </SortableContext>
     </DndContext>
+    </>
   );
 }
 
@@ -99,9 +103,10 @@ function Row({
     id: h.id,
   });
 
-  // What covering a ₹10k shortfall from this holding would mean: amount sold, exit load, tax estimate.
-  const sold = costToCover(h);
-  const costs = redeemCosts(h, sold, today);
+  // The most it could cost: everything pledged of this holding sold today. Usually only part would be.
+  const all = holdingValue(h);
+  const costs = redeemCosts(h, all, today);
+  const noTax = zeroTaxReason(h, all, today);
 
   return (
     <li
@@ -128,16 +133,11 @@ function Row({
       </span>
       <div className="min-w-0 flex-1 px-2">
         <p className="line-clamp-2 text-[0.9375rem] font-medium leading-snug">{name(h)}</p>
-        <p className="tabular text-[0.8125rem] text-ink-muted">{t("pledge.order.cover", { amount: formatINRShort(sold) })}</p>
-        {(costs.exitLoad > 0 || costs.tax > 0) && (
-          <p className="tabular text-[0.8125rem] text-watch">
-            {[
-              costs.exitLoad > 0 ? t("pledge.order.exitLoad") : null,
-              costs.tax > 0 ? t("pledge.order.tax", { amount: formatINRShort(costs.tax) }) : null,
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-          </p>
+        <p className="tabular text-pretty text-[0.8125rem] text-ink-muted">
+          {noTax ? t(`pledge.order.tax0.${noTax}`) : t("pledge.order.tax", { amount: formatINR(costs.tax) })}
+        </p>
+        {costs.exitLoad > 0 && (
+          <p className="tabular text-[0.8125rem] text-watch">{t("pledge.order.exitLoad", { amount: formatINR(costs.exitLoad) })}</p>
         )}
       </div>
       {count > 1 && (

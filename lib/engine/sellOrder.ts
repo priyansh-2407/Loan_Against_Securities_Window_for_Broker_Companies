@@ -100,12 +100,6 @@ export function planForcedSale(
   };
 }
 
-/** How much of this holding must be sold to cover a shortfall of `amount` (₹10,000 by default). */
-export function costToCover(h: Holding, amount = 10_000, cfg: Config = CONFIG): number {
-  const ltv = ltvFor(h.kind, cfg);
-  return ltv > 0 ? amount / (1 - ltv) : Infinity;
-}
-
 /**
  * Default sell order (CLAUDE.md F3): least volatile first.
  * Liquid → debt → index funds → other equity funds → ETFs → shares → REIT/InvIT.

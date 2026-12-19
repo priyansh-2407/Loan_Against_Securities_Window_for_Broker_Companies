@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { mk } from "./fixtures";
-import { redeemCosts, redeemVsBorrow } from "./redeemVsBorrow";
+import { redeemCosts, redeemVsBorrow, zeroTaxReason } from "./redeemVsBorrow";
 
 // Equity fund bought 18 Apr 2026 at ₹85, now ₹100 (15% gain), today 18 Dec 2026 (244 days held).
 const fund = mk("f", "equity_mf", 5000, 100, { avgCost: 85, buyDate: "2026-04-18" });
@@ -76,4 +76,13 @@ describe("redeem vs borrow edge cases", () => {
 describe("redeemCosts (sell-order hints)", () => {
   it("selling ₹20,000 of the 8-month-old fund: exit load ₹200, tax ₹600 (15% gain × 20%)", () =>
     expect(redeemCosts(fund, 20000, "2026-12-18")).toEqual({ exitLoad: 200, tax: 600 }));
+});
+
+describe("why the tax is ₹0", () => {
+  const held = (avgCost: number, buyDate: string) => mk("x", "equity_mf", 1200, 171.42, { avgCost, buyDate });
+  it("₹35,184 long-term gain is under the ₹1.25 lakh exemption", () =>
+    expect(zeroTaxReason(held(142.1, "2024-08-12"), 205704, "2026-12-20")).toBe("exemption"));
+  it("sold at a loss: no gain to tax", () => expect(zeroTaxReason(held(200, "2024-08-12"), 205704, "2026-12-20")).toBe("no_gain"));
+  it("held under a year: taxed, so no reason needed", () =>
+    expect(zeroTaxReason(held(142.1, "2026-08-12"), 205704, "2026-12-20")).toBeNull());
 });
