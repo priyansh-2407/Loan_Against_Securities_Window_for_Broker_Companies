@@ -175,7 +175,7 @@ export const hi: Record<Key, string> = {
   "pledge.otp.label": "6 अंकों का OTP",
   "pledge.otp.wrong": "यह OTP मेल नहीं खाता। देखकर फिर से डालें।",
   "pledge.otp.cta": "गिरवी पक्की करें",
-  "pledge.done.title": "आपकी लिमिट तैयार है",
+  "pledge.done.title": "गिरवी रखना पूरा हुआ",
   "pledge.done.pledged": "गिरवी रखे",
   "pledge.done.cta": "पैसे निकालें",
   "pledge.done.later": "अभी नहीं",

@@ -183,7 +183,7 @@ export const en = {
   "pledge.otp.label": "6-digit OTP",
   "pledge.otp.wrong": "That OTP doesn't match. Check it and try again.",
   "pledge.otp.cta": "Confirm pledge",
-  "pledge.done.title": "Your limit is ready",
+  "pledge.done.title": "Pledge confirmed",
   "pledge.done.pledged": "Pledged",
   "pledge.done.cta": "Withdraw money",
   "pledge.done.later": "Not now",
