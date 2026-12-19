@@ -6,7 +6,8 @@
  * Example: ₹1,00,000 drawn on 10 Jan → debit on 1 Feb for 22 days = 22 × ₹28.77 = ₹632.88.
  */
 import { CONFIG, type Config } from "@/config/defaults";
-import { callLimit, eligibleLimit, isEligible } from "./eligibility";
+import { collateral, freeUnits, pledgeAll, type PledgedUnits } from "./collateral";
+import { eligibleLimit, isEligible } from "./eligibility";
 import { accrue, type BalancePoint } from "./interest";
 import { round2 } from "./money";
 import type { Holding } from "./types";
@@ -64,20 +65,19 @@ export function repayToSafe(drawn: number, callLimit: number, target: number = C
 }
 
 /**
- * What pledging every eligible, still-unpledged holding would add:
- * `adds` to the lending limit, `callAdds` to the margin-call limit (what fixes a shortfall).
+ * What pledging everything still free would add to the limit: new holdings AND extra units of
+ * holdings that are already partly pledged. `ids` lists the holdings with free units.
+ * Example: 150 units of a ₹100 equity fund, 100 pledged → 50 free × ₹100 × 50% = ₹2,500.
  */
 export function pledgeMorePotential(
   holdings: Holding[],
-  pledgedIds: readonly string[],
+  pledged: PledgedUnits,
   cfg: Config = CONFIG,
-): { ids: string[]; adds: number; callAdds: number } {
-  const all = holdings.filter((h) => isEligible(h, cfg)).map((h) => h.id);
-  const ids = all.filter((id) => !pledgedIds.includes(id));
-  const after = [...pledgedIds, ...ids];
-  const adds = eligibleLimit(holdings, after, cfg) - eligibleLimit(holdings, pledgedIds, cfg);
-  const callAdds = callLimit(holdings, after, cfg) - callLimit(holdings, pledgedIds, cfg);
-  return { ids, adds: round2(adds), callAdds: round2(callAdds) };
+): { ids: string[]; adds: number } {
+  const ids = holdings.filter((h) => isEligible(h, cfg) && freeUnits(h, pledged) > 0).map((h) => h.id);
+  const all = holdings.map((h) => h.id);
+  const limitWith = (p: PledgedUnits) => eligibleLimit(collateral(holdings, p), all, cfg);
+  return { ids, adds: round2(limitWith(pledgeAll(holdings, pledged)) - limitWith(pledged)) };
 }
 
 /** Loan-to-value: what you owe as a share of what you've pledged (0 if nothing pledged). */

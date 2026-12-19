@@ -35,6 +35,7 @@ import {
   formatINRShort,
   formatPct,
   loanToValue,
+  marginCall,
   pledgedValue,
   stress,
   type AlertTier,
@@ -42,7 +43,7 @@ import {
   type Holding,
 } from "@/lib/engine";
 import { useFormatDate, useT, type Key } from "@/lib/i18n";
-import { useApp, useLoanConfig, type Txn } from "@/lib/state/store";
+import { useApp, useCollateral, useLoanConfig, type Txn } from "@/lib/state/store";
 
 const TONE: Record<Band, { text: string; tint: string; stroke: string; Icon: typeof ShieldCheck }> = {
   green: { text: "text-safe", tint: "bg-safe-tint", stroke: "var(--safe)", Icon: ShieldCheck },
@@ -55,6 +56,8 @@ export function AlertCard({
   tier,
   drawn,
   callLim,
+  limit,
+  shortfall,
   daysLeft,
   repay,
   children,
@@ -63,6 +66,9 @@ export function AlertCard({
   drawn: number;
   /** Margin-call limit: the alert copy names it ("a margin call starts above ₹X"). */
   callLim: number;
+  /** Lending limit and shortfall: a margin call ends when the loan is back within the limit. */
+  limit: number;
+  shortfall: number;
   /** Days left in the cure window, shown on a margin call. */
   daysLeft?: number;
   repay: number;
@@ -75,7 +81,7 @@ export function AlertCard({
   const isCall = tier === "margin_call";
   // Colour follows the same cushion band as the gauge (the copy follows the alert tier),
   // so a 7% cushion never shows an amber alert above a red gauge.
-  const amber = cushionBand(c) !== "red";
+  const amber = !isCall && cushionBand(c) !== "red";
   const Icon = amber ? TriangleAlert : OctagonAlert;
   const tone = amber ? "border-watch/30 bg-watch-tint" : "border-risk/30 bg-risk-tint";
   const ink = amber ? "text-watch" : "text-risk";
@@ -84,7 +90,8 @@ export function AlertCard({
     call: formatINR(callLim),
     repay: formatINR(repay),
     drawn: formatINR(drawn),
-    shortfall: formatINR(Math.max(0, Math.ceil(drawn - callLim))),
+    limit: formatINR(Math.floor(limit)),
+    shortfall: formatINR(shortfall),
   };
   const key = isCall ? "call" : tier;
   return (
@@ -126,7 +133,7 @@ const GROUPED = FALL_GROUPS.flatMap((g) => g.kinds);
 export function WhatIf({ onSeeSale }: { onSeeSale: (falls: Record<string, number>) => void }) {
   const t = useT();
   const name = useHoldingName();
-  const holdings = useApp((s) => s.holdings);
+  const holdings = useCollateral();
   const loan = useApp((s) => s.loan);
   const cfg = useLoanConfig();
   const pledged = holdings.filter((h) => loan.pledgedIds.includes(h.id));
@@ -138,7 +145,7 @@ export function WhatIf({ onSeeSale }: { onSeeSale: (falls: Record<string, number
   const [open, setOpen] = useState(false);
   const [openGroup, setOpenGroup] = useState<Key | null>(null);
 
-  const s = stress(holdings, loan.pledgedIds, loan.drawn, { falls }, cfg);
+  const s = stress(holdings, loan.pledgedIds, loan.drawn, { falls }, cfg, loan.marginCallStart !== null);
   const band = cushionBand(s.cushionAfter);
   const valueAfter = pledgedValue(s.holdingsAfter, loan.pledgedIds);
   const ltvAfter = loanToValue(loan.drawn, valueAfter);
@@ -166,11 +173,11 @@ export function WhatIf({ onSeeSale }: { onSeeSale: (falls: Record<string, number
       ? t("whatif.call", { amount: formatINR(s.shortfall) })
       : t(`whatif.${s.tierAfter !== "none" ? s.tierAfter : band === "green" ? "ok" : "thin"}` as Key, { warn: formatPct(cfg.alert.amber) });
   // Box colour follows the cushion band, so the two never disagree.
-  const { text, tint, Icon } = TONE[band];
+  const { text, tint, Icon } = TONE[s.tierAfter === "margin_call" ? "red" : band];
 
   const result = t("whatif.result", {
     pct: formatPct(Math.max(0, s.cushionAfter)),
-    band: s.cushionAfter < 0 ? t("meter.call") : t(`wd.band.${band}` as Key),
+    band: s.tierAfter === "margin_call" ? t("meter.call") : t(`wd.band.${band}` as Key),
   });
 
   return (
@@ -495,7 +502,9 @@ export function DemoControls() {
   const moveMarket = useApp((s) => s.moveMarket);
   const resetMarket = useApp((s) => s.resetMarket);
   const advanceClock = useApp((s) => s.advanceClock);
-  const hasPayer = useApp((s) => s.loan.drawn > 0 && payoutHoldings(s.holdings, s.loan.pledgedIds).length > 0);
+  const drawn = useApp((s) => s.loan.drawn);
+  const pledgedIds = useApp((s) => s.loan.pledgedIds);
+  const hasPayer = payoutHoldings(useCollateral(), pledgedIds).length > 0 && drawn > 0;
   const btn =
     "pressable min-h-11 rounded-full border border-border bg-card px-3.5 text-[0.875rem] font-medium text-ink active:bg-surface-muted";
   return (
@@ -536,13 +545,14 @@ export function DemoControls() {
   );
 }
 
-/** Limit and available, for the summary card. */
+/** Limits, what's available and any margin call, from the units actually pledged. */
 export function useLoanNumbers() {
-  const holdings = useApp((s) => s.holdings);
+  const holdings = useCollateral();
   const loan = useApp((s) => s.loan);
   const limit = eligibleLimit(holdings, loan.pledgedIds);
   const callLim = callLimit(holdings, loan.pledgedIds);
-  return { limit, callLim, drawn: loan.drawn, available: Math.max(0, limit - loan.drawn) };
+  const { inCall, shortfall } = marginCall(loan.drawn, callLim, limit, loan.marginCallStart !== null);
+  return { limit, callLim, drawn: loan.drawn, available: Math.max(0, limit - loan.drawn), inCall, shortfall: Math.ceil(shortfall) };
 }
 
 /** After a forced sale: say plainly what the lender sold and when (shown for 30 days). */

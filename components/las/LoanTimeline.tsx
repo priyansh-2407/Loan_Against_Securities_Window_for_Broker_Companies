@@ -3,17 +3,17 @@
 import { CalendarClock, CalendarSync, Coins, MapPin, Percent } from "lucide-react";
 import { daysBetween, formatINR, upcomingEvents } from "@/lib/engine";
 import { useFormatDate, useT } from "@/lib/i18n";
-import { useApp } from "@/lib/state/store";
+import { useApp, useCollateral } from "@/lib/state/store";
 
 const ICON = { deadline: CalendarClock, interest: Percent, payout: Coins, renewal: CalendarSync } as const;
 
 export function LoanTimeline() {
   const t = useT();
   const fmt = useFormatDate();
-  const holdings = useApp((s) => s.holdings);
+  const holdings = useCollateral();
   const loan = useApp((s) => s.loan);
   const clock = useApp((s) => s.clock);
-  const events = upcomingEvents({ holdings, ...loan }, clock);
+  const events = upcomingEvents({ ...loan, holdings }, clock);
   if (events.length === 0) return null;
 
   const when = (date: string) => {

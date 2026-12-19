@@ -1,0 +1,55 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+// The store saves to localStorage; give it an in-memory one.
+const mem = new Map<string, string>();
+vi.stubGlobal("localStorage", {
+  getItem: (k: string) => mem.get(k) ?? null,
+  setItem: (k: string, v: string) => void mem.set(k, v),
+  removeItem: (k: string) => void mem.delete(k),
+});
+const { useApp } = await import("./store");
+const s = () => useApp.getState();
+const fund = () => s().holdings.find((h) => h.id === "nifty")!;
+
+/** 1,200 units of one equity fund pledged at ₹100: limit ₹60,000, margin call above ₹72,000. All ₹60,000 drawn. */
+beforeEach(() => {
+  s().resetDemo();
+  useApp.setState({ holdings: s().holdings.map((h) => (h.id === "nifty" ? { ...h, price: 100, units: 1200 } : h)) });
+  s().pledge({ nifty: 1200 }, ["nifty"], 60000);
+  s().withdraw(60000, 0);
+});
+
+describe("a margin call in the app", () => {
+  it("starts above the trigger and ends only back within the lending limit", () => {
+    s().moveMarket(-0.2); // limit ₹48,000, trigger ₹57,600
+    expect(s().loan.marginCallStart).not.toBeNull();
+    s().repay(5000); // ₹55,000: under the trigger, still over the limit
+    expect(s().loan.marginCallStart).not.toBeNull();
+    s().repay(7000); // ₹48,000
+    expect(s().loan.marginCallStart).toBeNull();
+  });
+
+  it("buying more units doesn't end it; pledging them does", () => {
+    s().moveMarket(-0.2);
+    s().setUnits("nifty", 1600);
+    expect(s().loan.marginCallStart).not.toBeNull();
+    s().pledge({ nifty: 1600 }, ["nifty"], 64000); // 1,600 × ₹80 × 50%
+    expect(s().loan.marginCallStart).toBeNull();
+  });
+
+  it("after 7 days the lender sells pledged units only: ₹12,000 ÷ (₹80 × 50%) = 300 units", () => {
+    s().setUnits("nifty", 2000); // 800 of them not pledged
+    s().moveMarket(-0.2);
+    s().advanceClock(7);
+    expect(s().loan.ledger.find((e) => e.type === "forced_sale")).toMatchObject({ units: 300, amount: 24000 });
+    expect(fund().units).toBe(1700);
+    expect(s().loan.pledgedUnits.nifty).toBe(900);
+    expect(s().loan.drawn).toBe(36000); // = 900 × ₹80 × 50%
+    expect(s().loan.marginCallStart).toBeNull();
+  });
+
+  it("pledged units can't be edited away while money is owed", () => {
+    s().setUnits("nifty", 100);
+    expect(fund().units).toBe(1200);
+  });
+});

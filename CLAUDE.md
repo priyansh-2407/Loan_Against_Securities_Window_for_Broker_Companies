@@ -137,10 +137,11 @@ Put all of these in one domain module (e.g. `lib/engine/`), with unit tests and 
 - **Eligible limit** (what you can withdraw) = Σ eligible amounts of pledged holdings (capped at ₹1 crore per individual).
 - **Margin-call limit** = Σ value × margin-call LTV of pledged holdings (not capped: it measures collateral, not lending).
 - **Cushion (buffer)** = 1 − drawn ÷ margin-call limit. With a uniform fall, the market can fall by the cushion before a margin call. Drawing the full eligible limit on equity funds (50% → 60%) leaves a 16.7% cushion.
-- **Margin call** when drawn > margin-call limit. **Shortfall** = drawn − margin-call limit (the minimum to cure). The app also shows the larger amount that restores a safe 25% cushion, as the recommended fix.
+- **Pledges are counted in units**, not whole holdings: only pledged units back the loan (`collateral()`). Units bought later stay free until pledged through "Pledge more", and a forced sale never touches them.
+- **Margin call** starts when drawn > margin-call limit, and **ends only when drawn ≤ the lending limit** (today's value × lending LTV, the "drawing power" lenders use). **Shortfall** = drawn − lending limit (the minimum to cure). Curing only to the trigger would leave the loan one small fall from another call. The app also shows the amount that restores a safe 25% cushion, as the recommended fix.
 - **Stress test:** apply a % fall to all holdings or to one holding; recompute eligible limit, margin-call limit, cushion and shortfall.
 - **Alert tiers:** amber when cushion < 15%, red when cushion < 5%, margin call when cushion < 0.
-- **Cure window:** 7 days from the margin call. After it, sell pledged holdings **in the user's sell order**, only as many units as needed to clear the shortfall. Selling x units at price p repays x·p and removes x·p·(margin-call LTV) of margin-call limit, so x = shortfall ÷ (p × (1 − margin-call LTV)). Include it in tests.
+- **Cure window:** 7 days from the margin call. After it, sell pledged holdings **in the user's sell order**, only as many units as needed to clear the shortfall. Selling x units at price p repays x·p and removes x·p·(lending LTV) of lending limit, so x = shortfall ÷ (p × (1 − lending LTV)). Include it in tests.
 - **Interest:** simple daily accrual on the drawn amount = drawn × annual rate ÷ 365; debited monthly. Interest only on what is drawn, not on the limit.
 - **Distribution credit:** payouts add to credit; each monthly debit uses credit first, then bank; leftover refunded on closure.
 - **Redeem vs borrow:** redeem cost = exit load (if within lock period) + capital-gains tax estimate + expected growth forgone over the period; borrow cost = interest over the period + processing fee.

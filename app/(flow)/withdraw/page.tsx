@@ -37,7 +37,7 @@ import {
   validateWithdraw,
 } from "@/lib/engine";
 import { useFormatDate, useT, type Key } from "@/lib/i18n";
-import { useApp } from "@/lib/state/store";
+import { useApp, useCollateral } from "@/lib/state/store";
 
 type Phase = "amount" | "review" | "done";
 const MAX_DIGITS = 10; // ₹99,99,99,999: far above the ₹1 crore cap, so the cap message shows instead.
@@ -55,7 +55,7 @@ export default function WithdrawPage() {
 function Withdraw() {
   const t = useT();
   const router = useRouter();
-  const holdings = useApp((s) => s.holdings);
+  const holdings = useCollateral();
   const loan = useApp((s) => s.loan);
   const withdraw = useApp((s) => s.withdraw);
   const track = useApp((s) => s.track);
@@ -357,8 +357,7 @@ function LimitUsed({ limit, drawn, callLim, available }: { limit: number; drawn:
   const t = useT();
   const router = useRouter();
   const holdings = useApp((s) => s.holdings);
-  const pledgedIds = useApp((s) => s.loan.pledgedIds);
-  const more = pledgeMorePotential(holdings, pledgedIds);
+  const more = pledgeMorePotential(holdings, useApp((s) => s.loan.pledgedUnits));
   return (
     <>
       <FlowBar onBack={() => router.back()} />

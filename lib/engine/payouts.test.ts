@@ -105,14 +105,14 @@ describe("advanceLoan: cover interest and reduce loan", () => {
 
 describe("advanceLoan: forced sale and payout on the same day", () => {
   it("units sold that day don't pay out", () => {
-    // REIT ₹60,000 pledged alone → margin call above ₹36,000. Owing ₹50,000 = ₹14,000 short
-    // → sell 14,000 ÷ (400 × 40%) = 87.5 → 88 units. 62 units left × ₹6 = ₹372.
+    // REIT ₹60,000 pledged alone → lending limit ₹30,000 (call above ₹36,000). Owing ₹50,000 = ₹20,000 short
+    // → sell 20,000 ÷ (400 × 50%) = 100 units. 50 units left × ₹6 = ₹300.
     const r = advanceLoan(
       loan(50000, { pledgedIds: ["reit"], sellOrder: ["reit"], marginCallStart: "2027-02-08" }),
       "2027-02-08",
       "2027-02-15",
     );
-    expect(r.entries.map((e) => [e.type, e.units ?? e.amount])).toEqual([["forced_sale", 88], ["payout", 372]]);
+    expect(r.entries.map((e) => [e.type, e.units ?? e.amount])).toEqual([["forced_sale", 100], ["payout", 300]]);
     expect(r.marginCallStart).toBe(null);
   });
 });

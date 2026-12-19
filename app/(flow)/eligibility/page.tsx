@@ -174,9 +174,12 @@ function EditUnitsSheet({ holding, onClose }: { holding: DemoHolding | null; onC
     setDraft(String(holding.units));
   }
 
+  // Pledged units can't be sold while money is owed, so units can't go below them.
+  const loan = useApp((s) => s.loan);
+  const floor = holding && loan.drawn > 0 ? (loan.pledgedUnits[holding.id] ?? 0) : 0;
   const whole = holding ? WHOLE_UNITS.has(holding.kind) : false;
   const parsed = Number(draft.replace(/,/g, ""));
-  const valid = draft.trim() !== "" && Number.isFinite(parsed) && parsed >= 0 && parsed <= 1e9 && (!whole || Number.isInteger(parsed));
+  const valid = draft.trim() !== "" && Number.isFinite(parsed) && parsed >= floor && parsed <= 1e9 && (!whole || Number.isInteger(parsed));
   const preview = holding && valid ? { ...holding, units: parsed } : null;
 
   return (
@@ -209,6 +212,11 @@ function EditUnitsSheet({ holding, onClose }: { holding: DemoHolding | null; onC
           className="tabular mt-1.5 h-13 w-full rounded-xl border border-border bg-bg px-4 text-[1.25rem] font-medium outline-none focus:border-primary"
         />
         <p className="mt-2 text-[0.875rem] text-ink-muted">{t("elig.editHelp")}</p>
+        {floor > 0 && (
+          <p className={`mt-1 text-[0.875rem] ${parsed < floor ? "text-risk" : "text-ink-muted"}`}>
+            {t("elig.pledgedFloor", { units: floor.toLocaleString("en-IN", { maximumFractionDigits: 3 }) })}
+          </p>
+        )}
         {preview && isEligible(preview) && (
           <p className="tabular mt-3 text-[0.9375rem]">
             {t("elig.canBorrow")}: <span className="font-semibold text-safe">{formatINR(eligibleAmount(preview))}</span>

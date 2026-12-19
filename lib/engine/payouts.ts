@@ -14,7 +14,7 @@
  */
 import { CONFIG, type Config } from "@/config/defaults";
 import { addDays } from "./dates";
-import { callLimit } from "./eligibility";
+import { eligibleLimit } from "./eligibility";
 import { applyMonthlyDebit, creditToPrincipal, creditTotal, monthlyInterest, sweepPayout } from "./interest";
 import { interestDue, type LedgerEntry } from "./loan";
 import { round2 } from "./money";
@@ -102,6 +102,7 @@ export function closeOut(
 }
 
 export interface TimelineState<H extends Holding = Holding> {
+  /** What backs the loan: pass collateral(), so unpledged units are never sold. */
   holdings: H[];
   pledgedIds: readonly string[];
   sellOrder: readonly string[];
@@ -141,8 +142,9 @@ export function advanceLoan<H extends Holding>(
     const owedAtStart = drawn > 0;
 
     if (marginCallStart && cureDeadline(marginCallStart, cfg) <= day) {
-      if (drawn - callLimit(holdings, s.pledgedIds, cfg) > 0.005) {
-        const plan = planForcedSale(holdings, s.sellOrder, s.pledgedIds, drawn, cfg);
+      // The call runs until the loan is back within the LENDING limit, so that's what decides a sale.
+      if (drawn - eligibleLimit(holdings, s.pledgedIds, cfg) > 0.005) {
+        const plan = planForcedSale(holdings, s.sellOrder, s.pledgedIds, drawn, cfg, true);
         for (const x of plan.sales) {
           entries.push({ date: day, type: "forced_sale", amount: x.proceeds, holdingId: x.holdingId, units: x.units });
         }

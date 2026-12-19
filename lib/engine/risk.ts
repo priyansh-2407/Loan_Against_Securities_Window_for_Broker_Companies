@@ -7,7 +7,7 @@
  * Example: margin-call limit ₹1,00,000, drawn ₹82,000 → cushion 18% → "markets can fall 18%".
  * Drawing the full lending limit on equity funds (50%) against a 60% trigger leaves 1 − 50/60 = 16.7%.
  *
- * Pass the margin-call limit (callLimit) as `limit` to cushion() and marginCall().
+ * Pass the margin-call limit (callLimit) as `limit` to cushion().
  */
 import { CONFIG, type Config } from "@/config/defaults";
 import { addDays, daysBetween } from "./dates";
@@ -29,8 +29,9 @@ export function cushionBand(c: number, cfg: Config = CONFIG): Band {
 
 /** Dashboard alert tier (F5/F6). */
 export type AlertTier = "none" | "amber" | "red" | "margin_call";
-export function alertTier(c: number, cfg: Config = CONFIG): AlertTier {
-  if (c < 0) return "margin_call";
+/** `inCall`: a margin call that has started stays one until it's cured, even if the cushion turns positive. */
+export function alertTier(c: number, cfg: Config = CONFIG, inCall = false): AlertTier {
+  if (c < 0 || inCall) return "margin_call";
   if (c < cfg.alert.red) return "red";
   if (c < cfg.alert.amber) return "amber";
   return "none";
@@ -41,10 +42,22 @@ export function maxSafeFall(drawn: number, limit: number): number {
   return Math.max(0, cushion(drawn, limit));
 }
 
-/** Margin call when drawn > margin-call limit. Shortfall = drawn − that limit (the minimum to cure). */
-export function marginCall(drawn: number, limit: number): { inCall: boolean; shortfall: number } {
-  const shortfall = Math.max(0, drawn - limit);
-  return { inCall: shortfall > 0, shortfall };
+/**
+ * Margin call: STARTS when the loan goes above the margin-call limit, and ENDS only when it is back
+ * within the lending limit (today's value × lending LTV, what lenders call "drawing power").
+ * So the shortfall is measured to the LENDING limit. Curing only to the trigger would leave the
+ * loan right at the line, and the next small fall would start another call.
+ * Example: ₹1L fund, ₹65,000 owed. Trigger ₹60,000 → in a call. Limit ₹50,000 → ₹15,000 short.
+ * `active`: a call has already started, so it lasts until the loan is within the lending limit.
+ */
+export function marginCall(
+  drawn: number,
+  callLim: number,
+  lendingLimit: number,
+  active = false,
+): { inCall: boolean; shortfall: number } {
+  const inCall = drawn - (active ? lendingLimit : callLim) > 0.005;
+  return { inCall, shortfall: inCall ? Math.max(0, drawn - lendingLimit) : 0 };
 }
 
 /** Falls are fractions (0.2 = 20%): one for everything, or one per holding id (missing = no fall). */
@@ -84,6 +97,8 @@ export function stress(
   drawn: number,
   input: StressInput,
   cfg: Config = CONFIG,
+  /** A margin call is already running (see marginCall). */
+  active = false,
 ): StressResult {
   const fallOf = (id: string) => Math.min(1, Math.max(0, "falls" in input ? (input.falls[id] ?? 0) : input.fall));
   const pledged = new Set(pledgedIds);
@@ -101,18 +116,20 @@ export function stress(
   }));
   const callBefore = callLimit(holdings, pledgedIds, cfg);
   const callAfter = callLimit(holdingsAfter, pledgedIds, cfg);
+  const limitAfter = eligibleLimit(holdingsAfter, pledgedIds, cfg);
   const cushionAfter = cushion(drawn, callAfter);
+  const call = marginCall(drawn, callAfter, limitAfter, active);
   return {
     rows,
     holdingsAfter,
     limitBefore: eligibleLimit(holdings, pledgedIds, cfg),
-    limitAfter: eligibleLimit(holdingsAfter, pledgedIds, cfg),
+    limitAfter,
     callLimitBefore: callBefore,
     callLimitAfter: callAfter,
     cushionBefore: cushion(drawn, callBefore),
     cushionAfter,
-    shortfall: marginCall(drawn, callAfter).shortfall,
-    tierAfter: alertTier(cushionAfter, cfg),
+    shortfall: call.shortfall,
+    tierAfter: alertTier(cushionAfter, cfg, call.inCall),
   };
 }
 

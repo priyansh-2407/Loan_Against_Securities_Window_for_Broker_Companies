@@ -1,6 +1,6 @@
 "use client";
 /** Settings: how the app looks and reads, how early it warns you, help, and the demo controls. */
-import { ArrowDownUp, ChartNoAxesColumn, ChevronRight, CircleHelp, Coins, Headset, Info, Play, RotateCcw, type LucideIcon } from "lucide-react";
+import { ArrowDownUp, ChartNoAxesColumn, ChevronRight, Pencil, CircleHelp, Coins, Headset, Info, Play, RotateCcw, type LucideIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -104,6 +104,7 @@ function Settings() {
       </Group>
 
       <Group title={t("set.demo")}>
+        <Row Icon={Pencil} label={t("elig.edit")} onClick={() => router.push("/eligibility")} />
         <Row Icon={ChartNoAxesColumn} label={t("an.title")} onClick={() => router.push("/analytics")} />
         <Row
           Icon={RotateCcw}

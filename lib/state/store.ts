@@ -3,6 +3,7 @@
  * App state, persisted to localStorage (no backend). One store, small slices.
  * Loan maths never lives here: actions call lib/engine.
  */
+import { useMemo } from "react";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import type { AnalyticsEvent, EventName } from "@/lib/analytics/events";
@@ -12,6 +13,10 @@ import {
   addDays,
   advanceLoan,
   callLimit,
+  collateral,
+  eligibleLimit,
+  marginCall,
+  removeSold,
   closeOut,
   type CreditBucket,
   type PayoutMode,
@@ -37,6 +42,8 @@ export interface Txn {
 
 export interface LoanState {
   pledgedIds: string[];
+  /** Units pledged per holding. Units bought later stay free until you pledge them. */
+  pledgedUnits: Record<string, number>;
   sellOrder: string[];
   drawn: number;
   feePaid: boolean;
@@ -78,8 +85,8 @@ interface State {
   answerCheck: (answer: CheckAnswer) => void;
   setCoachMarksDone: () => void;
   setUnits: (id: string, units: number) => void;
-  /** Confirm a pledge (after OTP): records which holdings are pledged and the sell order. */
-  pledge: (pledgedIds: string[], sellOrder: string[], limit: number) => void;
+  /** Confirm a pledge (after OTP): records how many units of each holding are pledged, and the sell order. */
+  pledge: (units: Record<string, number>, sellOrder: string[], limit: number) => void;
   /** Draw money from the limit. The one-time processing fee is charged with the first withdrawal. */
   withdraw: (amount: number, fee: number) => void;
   repay: (amount: number) => void;
@@ -107,6 +114,7 @@ const newSession = () => Math.random().toString(36).slice(2, 10);
 
 const emptyLoan = (): LoanState => ({
   pledgedIds: [],
+  pledgedUnits: {},
   sellOrder: [],
   drawn: 0,
   feePaid: false,
@@ -157,17 +165,24 @@ export const useApp = create<State>()(
       },
       setCoachMarksDone: () => set({ coachMarksDone: true }),
       setUnits: (id, units) => {
-        set((s) => ({
-          holdings: s.holdings.map((h) => (h.id === id ? { ...h, units: Math.max(0, units) } : h)),
-        }));
+        set((s) => {
+          const pledged = s.loan.pledgedUnits[id] ?? 0;
+          // Pledged units can't be sold while money is owed, so the demo edit stops there too.
+          const next = Math.max(0, units, s.loan.drawn > 0 ? pledged : 0);
+          return {
+            holdings: s.holdings.map((h) => (h.id === id ? { ...h, units: next } : h)),
+            loan: pledged > next ? { ...s.loan, pledgedUnits: { ...s.loan.pledgedUnits, [id]: next } } : s.loan,
+          };
+        });
         get().syncMarginCall();
       },
-      pledge: (pledgedIds, sellOrder, limit) => {
+      pledge: (units, sellOrder, limit) => {
         set((s) => ({
           coachMarksDone: true,
           loan: {
             ...s.loan,
-            pledgedIds,
+            pledgedIds: Object.keys(units),
+            pledgedUnits: units,
             sellOrder,
             ledger: [
               ...s.loan.ledger,
@@ -233,11 +248,17 @@ export const useApp = create<State>()(
       },
       syncMarginCall: () => {
         const { holdings, loan, clock } = get();
-        const call = callLimit(holdings, loan.pledgedIds);
-        const inCall = loan.drawn - call > 0.005;
+        const backing = collateral(holdings, loan.pledgedUnits);
+        // Starts above the margin-call limit; once started, ends only back within the lending limit.
+        const { inCall, shortfall } = marginCall(
+          loan.drawn,
+          callLimit(backing, loan.pledgedIds),
+          eligibleLimit(backing, loan.pledgedIds),
+          loan.marginCallStart !== null,
+        );
         if (inCall && !loan.marginCallStart) {
           set({ loan: { ...loan, marginCallStart: clock } });
-          get().track("margin_call", { shortfall: Math.ceil(loan.drawn - call), drawn: Math.round(loan.drawn) });
+          get().track("margin_call", { shortfall: Math.ceil(shortfall), drawn: Math.round(loan.drawn) });
         } else if (!inCall && loan.marginCallStart) {
           set({ loan: { ...loan, marginCallStart: null } });
         }
@@ -246,14 +267,16 @@ export const useApp = create<State>()(
       advanceClock: (days) => {
         const s = get();
         const to = addDays(s.clock, days);
-        const r = advanceLoan({ holdings: s.holdings, ...s.loan }, s.clock, to);
+        const r = advanceLoan({ ...s.loan, holdings: collateral(s.holdings, s.loan.pledgedUnits) }, s.clock, to);
+        const left = removeSold(s.holdings, s.loan.pledgedUnits, r.entries.filter((e) => e.type === "forced_sale"));
         const ledger: Txn[] = [...s.loan.ledger];
         for (const e of r.entries) ledger.push({ ...e, id: `t${ledger.length + 1}` });
         set({
           clock: to,
-          holdings: r.holdings,
+          holdings: left.holdings,
           loan: {
             ...s.loan,
+            pledgedUnits: left.pledgedUnits,
             drawn: r.drawn,
             credit: r.credit,
             marginCallStart: r.marginCallStart,
@@ -277,7 +300,7 @@ export const useApp = create<State>()(
     }),
     {
       name: "las-demo",
-      version: 3,
+      version: 4,
       // v1 → v2: interest debits need a start date; use the first withdrawal.
       migrate: (persisted, version) => {
         const st = persisted as Partial<State>;
@@ -291,6 +314,11 @@ export const useApp = create<State>()(
             ...h,
             payoutPerUnit: h.payoutPerUnit ?? DEMO_PORTFOLIO.find((d) => d.id === h.id)?.payoutPerUnit,
           }));
+        }
+        // v3 → v4: pledges are now counted in units. Until now every unit of a pledged holding counted.
+        if (version < 4 && st.loan) {
+          const held = new Map((st.holdings ?? []).map((h) => [h.id, h.units]));
+          st.loan = { ...st.loan, pledgedUnits: Object.fromEntries(st.loan.pledgedIds.map((id) => [id, held.get(id) ?? 0])) };
         }
         return st as State;
       },
@@ -308,4 +336,11 @@ export const useApp = create<State>()(
 export function useLoanConfig(): Config {
   const warnAt = useApp((s) => s.warnAt);
   return { ...CONFIG, alert: { ...CONFIG.alert, amber: warnAt } };
+}
+
+/** What backs the loan: each holding with only its pledged units. Use this for every loan number. */
+export function useCollateral(): DemoHolding[] {
+  const holdings = useApp((s) => s.holdings);
+  const pledgedUnits = useApp((s) => s.loan.pledgedUnits);
+  return useMemo(() => collateral(holdings, pledgedUnits), [holdings, pledgedUnits]);
 }

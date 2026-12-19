@@ -46,7 +46,7 @@ function MarginCall() {
   // Older saved states may be in a call without a start date yet.
   useEffect(() => syncMarginCall(), [syncMarginCall]);
 
-  const plan = marginCallPlan(holdings, loan.pledgedIds, loan.sellOrder, loan.drawn);
+  const plan = marginCallPlan(holdings, loan.pledgedUnits, loan.sellOrder, loan.drawn, loan.marginCallStart !== null);
 
   if (!plan.inCall) {
     return (
@@ -70,7 +70,7 @@ function MarginCall() {
   const daysText = left === 0 ? t("mc.lastDay") : left === 1 ? t("mc.dayLeft") : t("mc.daysLeft", { n: left });
   const pledgeNames = holdings
     .filter((h) => plan.pledge.ids.includes(h.id))
-    .map((h) => name(h))
+    .map((h) => (loan.pledgedUnits[h.id] > 0 ? t("mc.pledge.moreOf", { name: name(h) }) : name(h)))
     .join(", ");
 
   return (
@@ -85,7 +85,7 @@ function MarginCall() {
           </p>
           <h1 className="tabular mt-1 text-balance text-[1.75rem] font-semibold leading-tight">{t("mc.short", { amount: formatINR(plan.shortfall) })}</h1>
           <p className="mt-1.5 text-[0.9375rem] leading-snug">
-            {t("mc.why", { call: formatINR(plan.callLimit), drawn: formatINR(plan.drawn) })}
+            {t("mc.why", { limit: formatINR(Math.floor(plan.limit)), call: formatINR(plan.callLimit), drawn: formatINR(plan.drawn) })}
           </p>
 
           {/* 7-day countdown: one segment per day, text carries the meaning */}
@@ -103,7 +103,7 @@ function MarginCall() {
         <h2 className="mt-1 text-[1.0625rem] font-semibold">{t("mc.options")}</h2>
 
         <Option icon={<ArrowDownLeft aria-hidden size={20} />} title={t("mc.repay.title")} tone="primary">
-          <p>{t("mc.repay.body", { min: formatINR(plan.repayMin), safe: formatINR(plan.repaySafe) })}</p>
+          <p>{t("mc.repay.body", { min: formatINR(plan.shortfall), safe: formatINR(plan.repaySafe) })}</p>
           <Button
             size="md"
             className="mt-3"
@@ -120,10 +120,10 @@ function MarginCall() {
             <>
               <p>
                 {plan.pledge.covers
-                  ? t("mc.pledge.covers", { names: pledgeNames, adds: formatINR(plan.pledge.callAdds) })
+                  ? t("mc.pledge.covers", { names: pledgeNames, adds: formatINR(plan.pledge.adds) })
                   : t("mc.pledge.partial", {
                       names: pledgeNames,
-                      adds: formatINR(plan.pledge.callAdds),
+                      adds: formatINR(plan.pledge.adds),
                       short: formatINR(plan.pledge.stillShort),
                     })}
               </p>

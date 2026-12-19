@@ -7,7 +7,7 @@ import { ChevronRight, Coins } from "lucide-react";
 import Link from "next/link";
 import { creditCoverMonths, creditTotal, formatINR, formatPct, monthlyInterest, nextPayoutDate, payoutHoldings, quarterlyPayout } from "@/lib/engine";
 import { useFormatDate, useT, type Key } from "@/lib/i18n";
-import { useApp } from "@/lib/state/store";
+import { useApp, useCollateral } from "@/lib/state/store";
 
 /** "₹1,800 credit covers your next 1.5 months of interest", in words that suit the amount. */
 export function useCreditLine(): string {
@@ -27,7 +27,7 @@ export function useCreditLine(): string {
 export function PayoutCard() {
   const t = useT();
   const fmt = useFormatDate();
-  const holdings = useApp((s) => s.holdings);
+  const holdings = useCollateral();
   const loan = useApp((s) => s.loan);
   const clock = useApp((s) => s.clock);
   const line = useCreditLine();

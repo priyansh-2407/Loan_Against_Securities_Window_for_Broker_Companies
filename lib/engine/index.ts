@@ -3,6 +3,7 @@ export * from "./types";
 export * from "./money";
 export * from "./dates";
 export * from "./eligibility";
+export * from "./collateral";
 export * from "./risk";
 export * from "./sellOrder";
 export * from "./withdraw";

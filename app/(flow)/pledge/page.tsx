@@ -1,6 +1,7 @@
 "use client";
 /**
  * F3 Pledge flow: select → sell order → review → OTP → success.
+ * - Pledges are counted in units: part of a holding can be pledged, and extra units added later.
  * - Selective pledging with a suggested reserve (fix a future shortfall without cash).
  * - Sell order chosen up front, with the cost of each sale shown (research: 53% fear losing investments).
  * - Every number on the review screen before the OTP (trust = "not hiding any numbers").
@@ -23,12 +24,16 @@ import {
   defaultSellOrder,
   eligibleAmount,
   eligibleLimit,
+  collateral,
+  freeUnits,
   formatINR,
   formatPct,
   isEligible,
   pledgedValue,
   suggestReserve,
+
 } from "@/lib/engine";
+import type { DemoHolding } from "@/lib/data/portfolio";
 import { useT } from "@/lib/i18n";
 import { useApp } from "@/lib/state/store";
 
@@ -62,15 +67,34 @@ function Pledge() {
   // Adding to an existing pledge ("Pledge more"): start with everything eligible ticked, since
   // adding is why you're here. While money is owed, already-pledged holdings are locked: releasing
   // them could put the loan straight into a margin call (and a real lender handles releases separately).
-  const adding = existing.length > 0;
-  const locked = adding && loan.drawn > 0 ? existing : [];
-  const [selected, setSelected] = useState<string[]>(() =>
-    adding ? eligible.map((h) => h.id) : eligible.filter((h) => !reserve.includes(h.id)).map((h) => h.id),
+  const [adding] = useState(() => existing.length > 0);
+  // Units that stay pledged whatever is ticked. Fixed when the flow opens, so confirming can't count them twice.
+  const [base] = useState<Record<string, number>>(() =>
+    adding && loan.drawn > 0 ? Object.fromEntries(existing.map((id) => [id, loan.pledgedUnits[id] ?? 0])) : {},
   );
+  const [before] = useState<Record<string, number>>(() => loan.pledgedUnits);
+  // Units ticked to pledge now, on top of `base`. Starts with every free unit of what we suggest pledging.
+  const [picks, setPicks] = useState<Record<string, number>>(() =>
+    Object.fromEntries(
+      eligible
+        .filter((h) => (adding || !reserve.includes(h.id)) && freeUnits(h, base) > 0)
+        .map((h) => [h.id, freeUnits(h, base)]),
+    ),
+  );
+  // The pledge as it would be after confirming. Rounded to 3 decimals, like fund units.
+  const target = Object.fromEntries(
+    eligible
+      .map((h) => [h.id, Math.round(((base[h.id] ?? 0) + (picks[h.id] ?? 0)) * 1000) / 1000] as const)
+      .filter(([, units]) => units > 0),
+  );
+  const selected = Object.keys(target);
+  const backing = collateral(holdings, target);
   const [order, setOrder] = useState<string[]>(() => loan.sellOrder.filter((id) => existing.includes(id)));
   // When adding, the saved sell order is the user's: keep it, and add new holdings at the end.
   const [customised, setCustomised] = useState(() => existing.length > 0 && loan.sellOrder.length > 0);
   const [phase, setPhase] = useState<Phase>("select");
+
+  const [wasInCall] = useState(() => loan.marginCallStart !== null);
 
   const started = useRef(false);
   useEffect(() => {
@@ -80,7 +104,7 @@ function Pledge() {
     }
   }, [track, reserve.length]);
 
-  const limit = eligibleLimit(holdings, selected);
+  const limit = eligibleLimit(backing, selected);
   const coach = !coachMarksDone;
 
   const toOrder = () => {
@@ -107,12 +131,14 @@ function Pledge() {
       <main className="flex flex-1 flex-col">
         {phase === "select" && (
           <SelectStep
-            selected={selected}
-            setSelected={setSelected}
+            picks={picks}
+            setPicks={setPicks}
+            base={base}
+            before={before}
+            target={target}
             reserve={reserve}
             limit={limit}
-            existing={existing}
-            locked={locked}
+            adding={adding}
             coach={coach}
             onNext={toOrder}
           />
@@ -163,19 +189,19 @@ function Pledge() {
           </div>
         )}
         {phase === "review" && (
-          <ReviewStep selected={selected} order={order} limit={limit} coach={coach} onNext={() => setPhase("otp")} />
+          <ReviewStep holdings={backing} adding={adding} selected={selected} order={order} limit={limit} coach={coach} onNext={() => setPhase("otp")} />
         )}
         {phase === "otp" && (
           <OtpStep
             coach={coach}
             onConfirm={() => {
-              pledge(selected, order, limit);
+              pledge(target, order, limit);
               track("otp_confirmed", { limit: Math.round(limit), pledged: selected.length });
               setPhase("done");
             }}
           />
         )}
-        {phase === "done" && <DoneStep selected={selected} limit={limit} />}
+        {phase === "done" && <DoneStep selected={selected} limit={limit} wasInCall={wasInCall} />}
       </main>
     </>
   );
@@ -186,24 +212,33 @@ function StepLabel({ n }: { n: number }) {
   return <p className="text-[0.875rem] font-medium text-primary">{t("pledge.step", { n })}</p>;
 }
 
+const WHOLE_UNITS = new Set<DemoHolding["kind"]>(["share", "etf", "reit", "invit"]);
+const showUnits = (n: number) => n.toLocaleString("en-IN", { maximumFractionDigits: 3 });
+
 function SelectStep({
-  selected,
-  setSelected,
+  picks,
+  setPicks,
+  base,
+  before,
+  target,
   reserve,
   limit,
-  existing,
-  locked,
+  adding,
   coach,
   onNext,
 }: {
-  selected: string[];
-  setSelected: (ids: string[]) => void;
+  /** Units ticked to pledge now, by holding id. */
+  picks: Record<string, number>;
+  setPicks: (p: Record<string, number>) => void;
+  /** Units already pledged that can't be released while money is owed. */
+  base: Record<string, number>;
+  /** The pledge before this flow, and as it would be after. */
+  before: Record<string, number>;
+  target: Record<string, number>;
   reserve: string[];
   limit: number;
-  /** Holdings already pledged (non-empty means this is "pledge more"). */
-  existing: string[];
-  /** Pledged holdings that can't be unticked while money is owed. */
-  locked: string[];
+  /** "Pledge more": something is already pledged. */
+  adding: boolean;
   coach: boolean;
   onNext: () => void;
 }) {
@@ -211,19 +246,26 @@ function SelectStep({
   const name = useHoldingName();
   const holdings = useApp((s) => s.holdings);
   const eligible = holdings.filter((h) => isEligible(h));
-  const reserveLeft = reserve.filter((id) => !selected.includes(id));
+  const reserveLeft = reserve.filter((id) => !(id in picks));
   const reserveHoldings = holdings.filter((h) => reserveLeft.includes(h.id));
   const reserveAdds = eligibleLimit(holdings, reserveLeft);
+  const [editing, setEditing] = useState<string | null>(null);
 
-  const adding = existing.length > 0;
-  const newOnes = selected.filter((id) => !existing.includes(id));
-  const addsToLimit = eligibleLimit(holdings, selected) - eligibleLimit(holdings, existing);
-  const allPledged = adding && eligible.every((h) => existing.includes(h.id));
-  // Adding mode needs at least one new holding; otherwise confirming would change nothing.
-  const canContinue = selected.length > 0 && (!adding || newOnes.length > 0);
-  const toggle = (id: string) => {
-    if (locked.includes(id)) return;
-    setSelected(selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id]);
+  const addsToLimit = limit - eligibleLimit(collateral(holdings, before), Object.keys(before));
+  const allPledged = adding && eligible.every((h) => freeUnits(h, before) === 0);
+  const validPick = (h: DemoHolding) => {
+    const n = picks[h.id];
+    return n === undefined || (n > 0 && n <= freeUnits(h, base) && (!WHOLE_UNITS.has(h.kind) || Number.isInteger(n)));
+  };
+  const addsSomething = Object.entries(target).some(([id, units]) => units > (before[id] ?? 0));
+  // Adding needs at least one extra unit; otherwise confirming would change nothing.
+  const canContinue = Object.keys(target).length > 0 && eligible.every(validPick) && (!adding || addsSomething);
+  const toggle = (h: DemoHolding) => {
+    const next = { ...picks };
+    if (h.id in next) delete next[h.id];
+    else next[h.id] = freeUnits(h, base);
+    if (editing === h.id) setEditing(null);
+    setPicks(next);
   };
 
   return (
@@ -238,22 +280,26 @@ function SelectStep({
 
         <ul className="mt-1 flex flex-col gap-2.5">
           {eligible.map((h) => {
-            const on = selected.includes(h.id);
-            const isLocked = locked.includes(h.id);
+            const on = h.id in picks;
+            const pledged = base[h.id] ?? 0;
+            const free = freeUnits(h, base);
+            const isLocked = free === 0;
+            const pick = picks[h.id] ?? free;
+            // What this row's tick is worth: the units picked, or everything free if it isn't ticked.
+            const adds = eligibleAmount({ ...h, units: isLocked ? pledged : pick });
             return (
-              <li key={h.id}>
-                <label
-                  className={`flex min-h-16 items-center gap-3 rounded-2xl border p-3 ${
-                    isLocked
-                      ? "border-border bg-surface-muted"
-                      : `pressable cursor-pointer ${on ? "border-primary bg-primary-tint/50" : "border-border bg-card"}`
-                  }`}
-                >
+              <li
+                key={h.id}
+                className={`rounded-2xl border ${
+                  isLocked ? "border-border bg-surface-muted" : on ? "border-primary bg-primary-tint/50" : "border-border bg-card"
+                }`}
+              >
+                <label className={`flex min-h-16 items-center gap-3 p-3 ${isLocked ? "" : "pressable cursor-pointer"}`}>
                   <input
                     type="checkbox"
-                    checked={on}
+                    checked={on || isLocked}
                     disabled={isLocked}
-                    onChange={() => toggle(h.id)}
+                    onChange={() => toggle(h)}
                     className="peer sr-only"
                   />
                   <span
@@ -270,9 +316,14 @@ function SelectStep({
                   </span>
                   <HoldingAvatar h={h} />
                   <span className="min-w-0 flex-1">
-                    <span className="line-clamp-2 text-[0.9375rem] font-medium leading-snug">{name(h)}</span>
+                    <span className="line-clamp-2 text-[0.9375rem] font-medium leading-snug [overflow-wrap:anywhere]">{name(h)}</span>
                     {isLocked && (
                       <span className="mt-0.5 block text-[0.8125rem] text-ink-muted">{t("pledge.more.locked")}</span>
+                    )}
+                    {!isLocked && pledged > 0 && (
+                      <span className="tabular mt-0.5 block text-[0.8125rem] text-ink-muted">
+                        {t("pledge.units.free", { pledged: showUnits(pledged), free: showUnits(free) })}
+                      </span>
                     )}
                     {reserve.includes(h.id) && !on && (
                       <span className="mt-0.5 inline-flex items-center gap-1 rounded-full bg-safe-tint px-2 py-0.5 text-[0.75rem] font-medium text-safe">
@@ -282,9 +333,20 @@ function SelectStep({
                   </span>
                   <span className={`tabular shrink-0 text-[0.9375rem] font-medium ${on && !isLocked ? "text-ink" : "text-ink-muted"}`}>
                     {/* Locked rows already count toward the limit: show the amount without a "+". */}
-                    {isLocked ? formatINR(eligibleAmount(h)) : t("pledge.select.adds", { amount: formatINR(eligibleAmount(h)) })}
+                    {isLocked ? formatINR(adds) : t("pledge.select.adds", { amount: formatINR(adds) })}
                   </span>
                 </label>
+                {on && !isLocked && (
+                  <UnitsRow
+                    h={h}
+                    max={free}
+                    units={pick}
+                    valid={validPick(h)}
+                    open={editing === h.id}
+                    onOpen={() => setEditing(h.id)}
+                    onChange={(n) => setPicks({ ...picks, [h.id]: n })}
+                  />
+                )}
               </li>
             );
           })}
@@ -314,8 +376,8 @@ function SelectStep({
             {t("pledge.more.adds", { amount: formatINR(addsToLimit) })}
           </p>
         )}
-        {!adding && selected.length === 0 && <p className="px-1 text-[0.875rem] text-risk">{t("pledge.select.none")}</p>}
-        {adding && newOnes.length === 0 && (
+        {!adding && Object.keys(picks).length === 0 && <p className="px-1 text-[0.875rem] text-risk">{t("pledge.select.none")}</p>}
+        {adding && !addsSomething && (
           <p className="px-1 text-[0.875rem] text-ink-muted">{t(allPledged ? "pledge.more.allDone" : "pledge.more.noneNew")}</p>
         )}
         <CoachMark show={coach && canContinue} label={t("coach.tapNext")}>
@@ -328,13 +390,103 @@ function SelectStep({
   );
 }
 
+/** "All 50 units · Change units": pledge only part of a holding. Opens a box to type the number. */
+function UnitsRow({
+  h,
+  max,
+  units,
+  valid,
+  open,
+  onOpen,
+  onChange,
+}: {
+  h: DemoHolding;
+  max: number;
+  units: number;
+  valid: boolean;
+  open: boolean;
+  onOpen: () => void;
+  onChange: (n: number) => void;
+}) {
+  const t = useT();
+  const name = useHoldingName();
+  const whole = WHOLE_UNITS.has(h.kind);
+  const [draft, setDraft] = useState(String(units));
+  const id = `units-${h.id}`;
+
+  if (!open) {
+    return (
+      <div className="flex items-center justify-between gap-3 border-t border-primary/15 pl-3 pr-1">
+        <span className={`tabular text-[0.875rem] ${valid ? "text-ink-muted" : "text-risk"}`}>
+          {units === max ? t("pledge.units.all", { n: showUnits(max) }) : t("pledge.units.some", { n: showUnits(units), max: showUnits(max) })}
+        </span>
+        <button
+          type="button"
+          onClick={() => {
+            setDraft(String(units));
+            onOpen();
+          }}
+          className="pressable min-h-11 rounded-full px-3 text-[0.875rem] font-medium text-primary active:bg-primary-tint"
+        >
+          {t("pledge.units.change")}
+        </button>
+      </div>
+    );
+  }
+  return (
+    <div className="border-t border-primary/15 p-3">
+      <label htmlFor={id} className="sr-only">
+        {t("pledge.units.label", { name: name(h), max: showUnits(max) })}
+      </label>
+      <div className="flex items-center gap-2">
+        <input
+          id={id}
+          autoFocus
+          value={draft}
+          inputMode={whole ? "numeric" : "decimal"}
+          enterKeyHint="done"
+          autoComplete="off"
+          aria-invalid={!valid}
+          aria-describedby={valid ? undefined : `${id}-err`}
+          onChange={(e) => {
+            const text = e.target.value.replace(/[^\d.]/g, "");
+            setDraft(text);
+            onChange(Number(text) || 0);
+          }}
+          className="tabular h-11 w-full min-w-0 rounded-xl border border-border bg-card px-3 text-[1.0625rem] font-medium outline-none focus:border-primary"
+        />
+        <button
+          type="button"
+          onClick={() => {
+            setDraft(String(max));
+            onChange(max);
+          }}
+          className="pressable tabular min-h-11 shrink-0 rounded-full border border-border bg-card px-3.5 text-[0.875rem] font-medium text-primary"
+        >
+          {t("pledge.units.max", { max: showUnits(max) })}
+        </button>
+      </div>
+      {!valid && (
+        <p id={`${id}-err`} role="alert" className="mt-1.5 text-[0.8125rem] text-risk">
+          {t(whole ? "pledge.units.badWhole" : "pledge.units.bad", { max: showUnits(max) })}
+        </p>
+      )}
+    </div>
+  );
+}
+
 function ReviewStep({
+  holdings,
+  adding,
   selected,
   order,
   limit,
   coach,
   onNext,
 }: {
+  /** Holdings with only the units being pledged. */
+  holdings: DemoHolding[];
+  adding: boolean;
   selected: string[];
   order: string[];
   limit: number;
@@ -343,7 +495,7 @@ function ReviewStep({
 }) {
   const t = useT();
   const name = useHoldingName();
-  const holdings = useApp((s) => s.holdings);
+  const feePaid = useApp((s) => s.loan.feePaid);
   const value = pledgedValue(holdings, selected);
   const rows: [string, string][] = [
     [
@@ -355,7 +507,8 @@ function ReviewStep({
     [t("pledge.review.today"), formatINR(0)],
     [t("pledge.review.rate"), t("pledge.review.rateValue", { rate: formatPct(CONFIG.annualRate, 1) })],
     [t("wdr.term"), t("pledge.review.termValue", { n: CONFIG.termMonths })],
-    [t("pledge.review.fee"), t("pledge.review.feeValue", { fee: formatINR(CONFIG.processingFee) })],
+    // Charged once with the first withdrawal, so it's not shown again when adding to a pledge.
+    ...(adding && feePaid ? [] : [[t("pledge.review.fee"), t("pledge.review.feeValue", { fee: formatINR(CONFIG.processingFee) })] as [string, string]]),
     [t("pledge.review.call"), t("pledge.review.callValue", { amount: formatINR(callLimit(holdings, selected)) })],
     [t("pledge.review.cure"), t("pledge.review.cureValue")],
     [t("pledge.review.lender"), t("pledge.review.lenderValue")],
@@ -509,21 +662,29 @@ function OtpStep({ coach, onConfirm }: { coach: boolean; onConfirm: () => void }
   );
 }
 
-function DoneStep({ selected, limit }: { selected: string[]; limit: number }) {
+function DoneStep({ selected, limit, wasInCall }: { selected: string[]; limit: number; wasInCall: boolean }) {
   const t = useT();
   const name = useHoldingName();
   const router = useRouter();
   const holdings = useApp((s) => s.holdings);
   const track = useApp((s) => s.track);
+  const drawn = useApp((s) => s.loan.drawn);
+  const inCall = useApp((s) => s.loan.marginCallStart !== null);
+  const owes = drawn > 0;
+  const vars = {
+    drawn: formatINR(drawn),
+    left: formatINR(Math.max(0, Math.floor(limit - drawn))),
+    short: formatINR(Math.max(0, Math.ceil(drawn - limit))),
+  };
 
   return (
     <div key="done" className="enter flex flex-1 flex-col">
       <div className="flex flex-col items-center gap-2 px-5 pt-8 text-center">
         <PlantArt done className="w-full max-w-60" />
-        <h1 className="mt-2 text-[1.5rem] font-semibold">{t("pledge.done.title")}</h1>
-        <p className="text-[0.9375rem] text-ink-muted">{t("pledge.done.limit")}</p>
+        <h1 className="mt-2 text-[1.5rem] font-semibold">{t(owes ? "pledge.more.done" : "pledge.done.title")}</h1>
+        <p className="text-[0.9375rem] text-ink-muted">{t(owes ? "pledge.more.doneLimit" : "pledge.done.limit")}</p>
         <p className="tabular text-[2.5rem] font-semibold leading-tight tracking-tight">{formatINR(Math.floor(limit))}</p>
-        <p className="max-w-80 text-[0.9375rem] text-ink-muted">{t("pledge.done.body")}</p>
+        <p className="max-w-80 text-[0.9375rem] text-ink-muted">{owes ? t(inCall ? "pledge.more.doneShort" : wasInCall ? "pledge.more.doneCured" : "pledge.more.doneOwe", vars) : t("pledge.done.body")}</p>
       </div>
       <section className="mx-5 mt-6 rounded-2xl border border-border bg-card p-4">
         <h2 className="text-[0.875rem] font-medium text-ink-muted">{t("pledge.done.pledged")}</h2>
@@ -539,17 +700,24 @@ function DoneStep({ selected, limit }: { selected: string[]; limit: number }) {
         </ul>
       </section>
       <StickyFooter screen="pledge_done">
-        <Button
-          onClick={() => {
-            track("withdraw_started", { from: "pledge_done" });
-            router.push("/withdraw");
-          }}
-        >
-          {t("pledge.done.cta")}
-        </Button>
-        <Button variant="ghost" onClick={() => router.push("/loan")}>
-          {t("pledge.done.later")}
-        </Button>
+        {/* Someone adding to a pledge is usually making a loan safer: don't push another withdrawal. */}
+        {owes ? (
+          <Button onClick={() => router.push(inCall ? "/margin-call" : "/loan")}>{t(inCall ? "alert.call.cta" : "mc.none.cta")}</Button>
+        ) : (
+          <>
+            <Button
+              onClick={() => {
+                track("withdraw_started", { from: "pledge_done" });
+                router.push("/withdraw");
+              }}
+            >
+              {t("pledge.done.cta")}
+            </Button>
+            <Button variant="ghost" onClick={() => router.push("/loan")}>
+              {t("pledge.done.later")}
+            </Button>
+          </>
+        )}
       </StickyFooter>
     </div>
   );

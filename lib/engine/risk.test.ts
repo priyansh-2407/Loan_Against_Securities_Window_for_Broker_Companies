@@ -47,11 +47,11 @@ describe("maxSafeFall equals the cushion for a uniform fall", () => {
   it("₹82k drawn on a ₹1L margin-call limit → markets can fall 18%", () =>
     expect(maxSafeFall(82000, 100000)).toBeCloseTo(0.18));
 
-  it("proof: ₹96k on ₹1.2L is a 20% cushion; a 20% fall lands exactly on the line, 21% is ₹1,200 short", () => {
+  it("proof: ₹96k on ₹1.2L is a 20% cushion; a 20% fall lands exactly on the line, 21% starts a margin call, ₹17,000 over the ₹79,000 limit", () => {
     expect(stress([eq], ["eq"], 96000, { fall: 0 }).cushionAfter).toBeCloseTo(0.2);
     expect(stress([eq], ["eq"], 96000, { fall: 0.2 }).callLimitAfter).toBeCloseTo(96000);
     expect(stress([eq], ["eq"], 96000, { fall: 0.2 }).shortfall).toBeCloseTo(0);
-    expect(stress([eq], ["eq"], 96000, { fall: 0.21 }).shortfall).toBeCloseTo(1200);
+    expect(stress([eq], ["eq"], 96000, { fall: 0.21 }).shortfall).toBeCloseTo(17000);
   });
 
   it("drawing the full lending limit (₹1L) leaves 1 − 50/60 = 16.7% before a margin call", () =>
@@ -91,7 +91,7 @@ describe("stress test", () => {
     const r = stress([eq, rel], ["eq", "rel"], 220000, { falls: { eq: 0.1, rel: 0.3 } });
     expect(r.limitAfter).toBeCloseTo(177500); // 90,000 + 87,500
     expect(r.callLimitAfter).toBeCloseTo(217375);
-    expect(r.shortfall).toBeCloseTo(2625); // 2,20,000 − 2,17,375
+    expect(r.shortfall).toBeCloseTo(42500); // 2,20,000 − 1,77,500 (back to the lending limit)
     // Either fall alone would not cause a margin call.
     expect(stress([eq, rel], ["eq", "rel"], 220000, { falls: { eq: 0.1 } }).shortfall).toBe(0);
     expect(stress([eq, rel], ["eq", "rel"], 220000, { falls: { rel: 0.3 } }).shortfall).toBe(0);
@@ -102,10 +102,10 @@ describe("stress test", () => {
     expect(each).toEqual(stress([eq, liq], ["eq", "liq"], 140000, { fall: 0.4 }));
   });
 
-  it("40% fall pushes ₹1.4L drawn into a margin call: margin-call limit ₹2.05L → ₹1.23L, ₹17,000 short", () => {
+  it("40% fall pushes ₹1.4L drawn into a margin call: trigger ₹2.05L → ₹1.23L, limit ₹1.08L, so ₹32,000 short", () => {
     const r = stress([eq, liq], ["eq", "liq"], 140000, { fall: 0.4 });
     expect(r.callLimitAfter).toBeCloseTo(123000);
-    expect(r.shortfall).toBeCloseTo(17000);
+    expect(r.shortfall).toBeCloseTo(32000);
     expect(r.tierAfter).toBe("margin_call");
   });
 
@@ -117,10 +117,20 @@ describe("stress test", () => {
 });
 
 describe("margin call", () => {
-  it("₹1.2L drawn on ₹1L limit → in call, shortfall ₹20,000", () =>
-    expect(marginCall(120000, 100000)).toEqual({ inCall: true, shortfall: 20000 }));
-  it("₹90k drawn on ₹1L → no call", () => expect(marginCall(90000, 100000)).toEqual({ inCall: false, shortfall: 0 }));
-  it("exactly at the limit is not a call", () => expect(marginCall(100000, 100000).inCall).toBe(false));
+  // ₹1L equity fund: lending limit ₹50,000 (50%), margin call above ₹60,000 (60%).
+  it("₹65,000 owed → in a call, ₹15,000 short: back to the LENDING limit, not just under the trigger", () =>
+    expect(marginCall(65000, 60000, 50000)).toEqual({ inCall: true, shortfall: 15000 }));
+  it("₹55,000 owed is over the lending limit but under the trigger → no call", () =>
+    expect(marginCall(55000, 60000, 50000)).toEqual({ inCall: false, shortfall: 0 }));
+  it("exactly at the trigger is not a call", () => expect(marginCall(60000, 60000, 50000).inCall).toBe(false));
+  it("once started, dipping just under the trigger doesn't end it: ₹59,000 owed is still ₹9,000 short", () =>
+    expect(marginCall(59000, 60000, 50000, true)).toEqual({ inCall: true, shortfall: 9000 }));
+  it("once started, it ends at the lending limit", () =>
+    expect(marginCall(50000, 60000, 50000, true)).toEqual({ inCall: false, shortfall: 0 }));
+  it("the alert stays a margin call until then, even with a positive cushion", () => {
+    expect(alertTier(0.17, undefined, true)).toBe("margin_call");
+    expect(alertTier(0.17)).toBe("none");
+  });
 });
 
 describe("7-day cure window", () => {

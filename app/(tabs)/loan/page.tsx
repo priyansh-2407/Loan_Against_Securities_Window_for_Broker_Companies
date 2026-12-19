@@ -33,20 +33,20 @@ function Dashboard() {
   const router = useRouter();
   const track = useApp((s) => s.track);
   const holdings = useApp((s) => s.holdings);
-  const pledgedIds = useApp((s) => s.loan.pledgedIds);
+  const pledgedUnits = useApp((s) => s.loan.pledgedUnits);
   const cfg = useLoanConfig();
-  const { limit, callLim, drawn, available } = useLoanNumbers();
+  const { limit, callLim, drawn, available, inCall, shortfall } = useLoanNumbers();
   const marginCallStart = useApp((s) => s.loan.marginCallStart);
   const clock = useApp((s) => s.clock);
   const syncMarginCall = useApp((s) => s.syncMarginCall);
   // Older saved states may already be in a call without a start date.
   useEffect(() => syncMarginCall(), [syncMarginCall]);
   // Alerts, cushion and fixes use the margin-call limit; "available" uses the lending limit.
-  const tier = drawn > 0 ? alertTier(cushion(drawn, callLim), cfg) : "none";
-  // In a margin call the fix is the shortfall (what cures it); otherwise, back to a 25% cushion.
-  const repayAmount =
-    tier === "margin_call" ? Math.ceil(drawn - callLim) : Math.min(drawn, repayToSafe(drawn, callLim));
-  const more = pledgeMorePotential(holdings, pledgedIds);
+  const tier = drawn > 0 ? alertTier(cushion(drawn, callLim), cfg, inCall) : "none";
+  // In a margin call the fix is the shortfall (back within the lending limit); otherwise, back to a 25% cushion.
+  const repayAmount = inCall ? shortfall : Math.min(drawn, repayToSafe(drawn, callLim));
+  // Counts new holdings and extra units of holdings already pledged.
+  const more = pledgeMorePotential(holdings, pledgedUnits);
 
   const [repayOpen, setRepayOpen] = useState(false);
   const [repaySource, setRepaySource] = useState("actions");
@@ -71,7 +71,7 @@ function Dashboard() {
   const seeSale = (source: string) => {
     track("fix_action", { fix: "see_sale", source });
     const c = cushion(drawn, callLim);
-    setSale({ open: true, fall: c < 0 ? 0 : Math.min(0.5, Math.ceil(Math.max(0, c) * 100 + 1) / 100) });
+    setSale({ open: true, fall: inCall ? 0 : Math.min(0.5, Math.ceil(Math.max(0, c) * 100 + 1) / 100) });
   };
   const fixBtn = "pressable min-h-11 rounded-full px-4 text-[0.9375rem] font-medium";
 
@@ -83,6 +83,8 @@ function Dashboard() {
         tier={tier}
         drawn={drawn}
         callLim={callLim}
+        limit={limit}
+        shortfall={shortfall}
         repay={repayAmount}
         daysLeft={marginCallStart ? cureDaysLeft(marginCallStart, clock) : undefined}
       >
@@ -113,7 +115,7 @@ function Dashboard() {
       <SoldNotice />
 
       <section className="rounded-2xl bg-hero p-4 text-hero-ink">
-        <SafetyMeter drawn={drawn} callLim={callLim} />
+        <SafetyMeter drawn={drawn} callLim={callLim} inCall={inCall} />
         <dl className="mt-4 grid grid-cols-3 divide-x divide-hero-track border-t border-hero-track pt-3 text-center">
           {[
             [t("dash.drawn"), drawn],

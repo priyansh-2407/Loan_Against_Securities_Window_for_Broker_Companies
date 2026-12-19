@@ -64,10 +64,12 @@ describe("pledgeMorePotential", () => {
   const eq = mk("eq", "equity_mf", 1000, 100); // ₹1L → ₹50k
   const liq = mk("liq", "liquid_mf", 100, 500); // ₹50k → ₹40k
   const fno = mk("fno", "fno", 1, 0);
-  it("adds the unpledged liquid fund: ₹40,000 to lend (80%), ₹42,500 to the margin-call limit (85%); F&O never counts", () =>
-    expect(pledgeMorePotential([eq, liq, fno], ["eq"])).toEqual({ ids: ["liq"], adds: 40000, callAdds: 42500 }));
+  it("adds the unpledged liquid fund: ₹40,000 (80% of ₹50k); F&O never counts", () =>
+    expect(pledgeMorePotential([eq, liq, fno], { eq: 1000 })).toEqual({ ids: ["liq"], adds: 40000 }));
   it("everything pledged → nothing to add", () =>
-    expect(pledgeMorePotential([eq, liq], ["eq", "liq"])).toEqual({ ids: [], adds: 0, callAdds: 0 }));
+    expect(pledgeMorePotential([eq, liq], { eq: 1000, liq: 100 })).toEqual({ ids: [], adds: 0 }));
+  it("extra units of a holding that's already pledged: 1,000 held, 600 pledged → 400 × ₹100 × 50% = ₹20,000", () =>
+    expect(pledgeMorePotential([eq], { eq: 600 })).toEqual({ ids: ["eq"], adds: 20000 }));
 });
 
 describe("loanToValue", () => {

@@ -127,7 +127,7 @@ function NextStep() {
   const tutorial = useApp((s) => s.tutorial);
   const pledgedIds = useApp((s) => s.loan.pledgedIds);
   const track = useApp((s) => s.track);
-  const { limit: loanLimit, callLim, drawn, available } = useLoanNumbers();
+  const { limit: loanLimit, callLim, drawn, available, inCall, shortfall } = useLoanNumbers();
 
   const hasLoan = pledgedIds.some((id) => holdings.some((h) => h.id === id));
   const offer = eligibleLimit(
@@ -146,7 +146,7 @@ function NextStep() {
 
   // Being warned here counts the same as being warned on the Loan tab. Logged once per level.
   const c = cushion(drawn, callLim);
-  const tier = hasLoan && drawn > 0 ? alertTier(c, cfg) : "none";
+  const tier = hasLoan && drawn > 0 ? alertTier(c, cfg, inCall) : "none";
   const loggedTier = useRef<string>("none");
   useEffect(() => {
     if (tier !== "none" && tier !== loggedTier.current) {
@@ -178,14 +178,15 @@ function NextStep() {
   }
 
   if (tier !== "none") {
-    const red = cushionBand(c) === "red";
+    const red = inCall || cushionBand(c) === "red";
     const key = tier === "margin_call" ? "call" : tier;
     const vars = {
       pct: formatPct(Math.max(0, c)),
       call: formatINR(callLim),
       drawn: formatINR(drawn),
       repay: formatINR(Math.min(drawn, repayToSafe(drawn, callLim))),
-      shortfall: formatINR(Math.max(0, Math.ceil(drawn - callLim))),
+      limit: formatINR(Math.floor(loanLimit)),
+      shortfall: formatINR(shortfall),
     };
     return (
       <Card

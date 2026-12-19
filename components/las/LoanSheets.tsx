@@ -10,11 +10,12 @@ import { toast } from "sonner";
 import { Button } from "@/components/las/Button";
 import { CushionBar } from "@/components/las/CushionBar";
 import { useHoldingName } from "@/components/las/Holding";
+import { useLoanNumbers } from "@/components/las/LoanCards";
 import { SellOrderList } from "@/components/las/SellOrderList";
 import { Sheet } from "@/components/las/Sheet";
+import { CONFIG } from "@/config/defaults";
 import { DEMO_BANK } from "@/lib/data/portfolio";
 import {
-  callLimit,
   closeOut,
   cushion,
   formatINR,
@@ -25,7 +26,7 @@ import {
   stress,
 } from "@/lib/engine";
 import { useT } from "@/lib/i18n";
-import { useApp } from "@/lib/state/store";
+import { useApp, useCollateral } from "@/lib/state/store";
 
 export function RepaySheet({
   open,
@@ -38,17 +39,16 @@ export function RepaySheet({
   source: string;
 }) {
   const t = useT();
-  const holdings = useApp((s) => s.holdings);
+  const { callLim, shortfall } = useLoanNumbers();
   const loan = useApp((s) => s.loan);
   const repay = useApp((s) => s.repay);
   const track = useApp((s) => s.track);
   const clock = useApp((s) => s.clock);
   // Cushion and "back to 25%" are measured against the margin-call limit.
-  const callLim = callLimit(holdings, loan.pledgedIds);
   const drawn = loan.drawn;
   const toSafe = Math.min(drawn, repayToSafe(drawn, callLim));
-  // In a margin call, the smallest repayment that ends it.
-  const endCall = drawn > callLim ? Math.min(drawn, Math.ceil(drawn - callLim)) : 0;
+  // In a margin call, the smallest repayment that ends it: back within the lending limit.
+  const endCall = Math.min(drawn, shortfall);
   const [amount, setAmount] = useState(0);
   const over = amount > drawn;
   const valid = amount > 0 && !over;
@@ -112,7 +112,13 @@ export function RepaySheet({
             {t("repay.all", { amount: formatINRShort(drawn) })}
           </Chip>
         </div>
-        {!closing && (
+        {valid && amount < endCall && (
+          <p role="status" className="rounded-xl bg-risk-tint px-3 py-2.5 text-[0.875rem] text-risk">
+            {t("repay.notEnough", { amount: formatINR(endCall - amount) })}
+          </p>
+        )}
+        {/* In a margin call, the bar would talk about a future call. Show it once the amount ends this one. */}
+        {!closing && (endCall === 0 || (valid && amount >= endCall)) && (
           <div className="rounded-2xl border border-border p-4">
             <CushionBar used={valid ? drawn - amount : drawn} limit={callLim} />
           </div>
@@ -162,16 +168,17 @@ export function SaleSheet({
 }) {
   const t = useT();
   const name = useHoldingName();
-  const holdings = useApp((s) => s.holdings);
+  const holdings = useCollateral();
   const loan = useApp((s) => s.loan);
+  const inCall = loan.marginCallStart !== null;
   const setSellOrder = useApp((s) => s.setSellOrder);
   const track = useApp((s) => s.track);
   const [order, setOrder] = useState(loan.sellOrder);
   const changed = order.join() !== loan.sellOrder.join();
 
   // Sale plan at the stressed prices, in the order shown (so edits preview instantly).
-  const s = stress(holdings, loan.pledgedIds, loan.drawn, falls ? { falls } : { fall });
-  const plan = s.shortfall > 0 ? planForcedSale(s.holdingsAfter, order, loan.pledgedIds, loan.drawn) : null;
+  const s = stress(holdings, loan.pledgedIds, loan.drawn, falls ? { falls } : { fall }, CONFIG, inCall);
+  const plan = s.shortfall > 0 ? planForcedSale(s.holdingsAfter, order, loan.pledgedIds, loan.drawn, CONFIG, inCall) : null;
   // Same fall everywhere reads as "a 20% fall"; different falls read as "the falls you set".
   const set = falls ? Object.values(falls) : [fall];
   const mixed = set.some((f) => f !== set[0]);

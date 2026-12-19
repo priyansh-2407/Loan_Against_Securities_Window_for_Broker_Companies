@@ -19,19 +19,21 @@ const TONE: Record<Band, { pill: string; stroke: string; Icon: typeof ShieldChec
   red: { pill: "bg-risk-tint text-risk", stroke: "var(--risk)", Icon: OctagonAlert },
 };
 
-export function SafetyMeter({ drawn, callLim }: { drawn: number; callLim: number }) {
+export function SafetyMeter({ drawn, callLim, inCall }: { drawn: number; callLim: number; inCall: boolean }) {
   const t = useT();
   const owes = drawn > 0;
   const c = owes ? cushion(drawn, callLim) : 1;
   const shown = Math.min(1, Math.max(0, c));
   const band = cushionBand(c);
   const pct = formatPct(shown);
-  const { pill, stroke, Icon } = TONE[band];
+  const { pill, stroke, Icon } = TONE[inCall ? "red" : band];
   const arc = `M ${C - R} ${C} A ${R} ${R} 0 0 1 ${C + R} ${C}`;
   const message = !owes
     ? t("meter.noLoan")
     : c < 0
       ? t("wd.msg.over")
+      : inCall
+        ? t("meter.notFixed")
       : c < 0.005
         ? t("wd.msg.edge")
         : t(`wd.msg.${band}` as Key, { pct });
@@ -53,7 +55,7 @@ export function SafetyMeter({ drawn, callLim }: { drawn: number; callLim: number
           <span className="tabular text-[2.625rem] font-semibold leading-none tracking-tight">{pct}</span>
           <span className={`mt-2 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[0.875rem] font-semibold ${pill}`}>
             <Icon aria-hidden size={16} strokeWidth={2} />
-            {c < 0 ? t("meter.call") : t(`wd.band.${band}` as Key)}
+            {c < 0 || inCall ? t("meter.call") : t(`wd.band.${band}` as Key)}
           </span>
         </div>
       </div>

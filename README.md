@@ -29,7 +29,7 @@ Full research: [`docs/RESEARCH.md`](docs/RESEARCH.md).
 3. **Pledge with sell order:** choose in advance which holdings get sold first if a margin call isn't fixed
 4. **Withdraw with a safety cushion:** a live indicator of how far markets can fall before you'd need to act
 5. **Loan health dashboard:** stress-test slider, tiered early warnings, one-tap fixes
-6. **Margin call flow:** shortfall, 7-day countdown, exactly what would be sold
+6. **Margin call flow:** shortfall, 7-day countdown, exactly what would be sold. The call ends when the loan is back within the lending limit, the way lenders measure a shortfall ([Bajaj Finance](https://www.bajajfinserv.in/service-guides/know-your-loan-against-securities), [Mirae Asset](https://www.miraeassetfin.com/blogs/loan-against-mutual-funds-and-shares/what-is-a-margin-call-in-loan-against-securities.html))
 7. **REIT/InvIT payouts settle interest:** distributions offset monthly interest
 8. **Crash replay** (`/replay`, a case study page outside the app's menus): real 2020 prices replayed to measure how many days of warning borrowers would get
 9. **Analytics:** conversion funnel and safety guardrails

@@ -16,9 +16,9 @@ import { useCreditLine } from "@/components/las/PayoutCredit";
 import { FreshFlow } from "@/components/las/FreshFlow";
 import { Hydrated } from "@/components/las/Providers";
 import { CONFIG } from "@/config/defaults";
-import { creditTotal, formatINR, formatPct, nextPayoutDate, payoutHoldings, payoutOutlook, type PayoutMode } from "@/lib/engine";
+import { creditTotal, formatINR, freeUnits, formatPct, nextPayoutDate, payoutHoldings, payoutOutlook, type PayoutMode } from "@/lib/engine";
 import { useFormatDate, useT, type Key } from "@/lib/i18n";
-import { useApp } from "@/lib/state/store";
+import { useApp, useCollateral } from "@/lib/state/store";
 
 const MODES: PayoutMode[] = ["off", "interest", "interest_and_principal"];
 
@@ -37,7 +37,8 @@ function Payouts() {
   const fmt = useFormatDate();
   const name = useHoldingName();
   const router = useRouter();
-  const holdings = useApp((s) => s.holdings);
+  const owned = useApp((s) => s.holdings);
+  const holdings = useCollateral();
   const loan = useApp((s) => s.loan);
   const clock = useApp((s) => s.clock);
   const setPayoutMode = useApp((s) => s.setPayoutMode);
@@ -46,7 +47,7 @@ function Payouts() {
 
   const payers = payoutHoldings(holdings, loan.pledgedIds);
   const credit = creditTotal(loan.credit);
-  const unpledgedPayer = payoutHoldings(holdings, holdings.map((h) => h.id)).some((h) => !loan.pledgedIds.includes(h.id));
+  const unpledgedPayer = payoutHoldings(owned, owned.map((h) => h.id)).some((h) => freeUnits(h, loan.pledgedUnits) > 0);
 
   if (payers.length === 0 && credit <= 0) {
     return (
