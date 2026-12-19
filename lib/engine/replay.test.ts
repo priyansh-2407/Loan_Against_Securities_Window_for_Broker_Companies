@@ -1,68 +1,60 @@
 import { describe, expect, it } from "vitest";
+import { CONFIG } from "@/config/defaults";
 import { mk } from "./fixtures";
-import { alignSeries, replay } from "./replay";
+import { priceOn, replay } from "./replay";
 
-// One equity fund, 1,000 units. Prices over 5 trading days (Mon–Thu, then next Mon).
-const fund = mk("a", "equity_mf", 1000, 100);
-const series = {
-  a: [
-    { date: "2020-03-02", price: 100 }, // lending limit ₹50,000 · margin-call limit ₹60,000
-    { date: "2020-03-03", price: 95 }, //  margin-call limit ₹57,000
-    { date: "2020-03-04", price: 88 }, //  ₹52,800
-    { date: "2020-03-05", price: 84 }, //  ₹50,400
-    { date: "2020-03-09", price: 78 }, //  ₹46,800
-  ],
-};
+// ₹2,00,000 fund: lends 50% = ₹1,00,000, margin call at 60% of value.
+const fund = mk("f", "equity_mf", 1000, 200);
+const dates = ["2020-03-02", "2020-03-03", "2020-03-06", "2020-03-09", "2020-03-12"];
+// Real prices on a different scale (80 → …): only the % change matters.
+const prices = { f: [["2020-02-28", 80], ["2020-03-03", 76], ["2020-03-06", 72], ["2020-03-09", 64], ["2020-03-12", 60]] as const };
+const run = (drawShare: number, cfg = CONFIG as Parameters<typeof replay>[1]) =>
+  replay({ holdings: [fund], pledgedIds: ["f"], prices, dates, drawShare }, cfg);
 
-describe("crash replay (cushion against the 60% margin-call line)", () => {
-  it("100% drawn (₹50,000): warning on 3 Mar (cushion 12.3%), margin call on 9 Mar (−6.8%)", () => {
-    const r = replay([fund], series, 1);
-    expect(r.drawn).toBe(50000);
-    // cushions = 1 − 50,000 ÷ margin-call limit: 16.7%, 12.3%, 5.3%, 0.8%, −6.8%
-    expect(r.days.map((d) => Number(d.cushion.toFixed(3)))).toEqual([0.167, 0.123, 0.053, 0.008, -0.068]);
-    expect(r.earlyWarningDate).toBe("2020-03-03");
-    expect(r.marginCallDate).toBe("2020-03-09");
-    expect(r.tradingDaysOfWarning).toBe(3);
-    expect(r.calendarDaysOfWarning).toBe(6);
-  });
-
-  it("LTV on day 1 at a full draw: ₹50k ÷ ₹1L = 50%, margin-call line at 60%", () => {
-    const d0 = replay([fund], series, 1).days[0];
-    expect(d0.ltv).toBeCloseTo(0.5);
-    expect(d0.maxLtv).toBeCloseTo(0.6);
-    expect(d0.limit).toBeCloseTo(50000);
-    expect(d0.callLimit).toBeCloseTo(60000);
-  });
-
-  it("80% drawn (₹40,000): a 22% fall only reaches the warning (14.5% on 9 Mar), no margin call", () => {
-    const r = replay([fund], series, 0.8);
-    expect(r.earlyWarningDate).toBe("2020-03-09");
-    expect(r.marginCallDate).toBeNull();
-    expect(r.tradingDaysOfWarning).toBeNull();
-  });
-
-  it("50% drawn never gets close: no warning, worst cushion 1 − 25,000 ÷ 46,800 = 46.6%", () => {
-    const r = replay([fund], series, 0.5);
-    expect(r.earlyWarningDate).toBeNull();
-    expect(r.marginCallDate).toBeNull();
-    expect(r.worstCushion).toBeCloseTo(1 - 25000 / 46800);
+describe("priceOn", () => {
+  it("carries the last price over a holiday, and never looks ahead", () => {
+    expect(priceOn(prices.f, "2020-03-02")).toBe(80);
+    expect(priceOn(prices.f, "2020-03-08")).toBe(72);
+    expect(priceOn(prices.f, "2020-02-01")).toBeNull();
   });
 });
 
-describe("alignSeries", () => {
-  it("carries the last price forward over a different holiday calendar", () => {
-    const { dates, prices } = alignSeries({
-      a: [
-        { date: "2020-03-02", price: 1 },
-        { date: "2020-03-03", price: 2 },
-        { date: "2020-03-04", price: 3 },
-      ],
-      b: [
-        { date: "2020-03-02", price: 10 },
-        { date: "2020-03-04", price: 30 },
-      ],
-    });
-    expect(dates).toEqual(["2020-03-02", "2020-03-03", "2020-03-04"]);
-    expect(prices.b).toEqual([10, 10, 30]);
+describe("crash replay", () => {
+  it("follows real % changes from the demo value: −5%, −10%, −20%, −25%", () =>
+    expect(run(1).days.map((d) => Math.round(d.value))).toEqual([200000, 190000, 180000, 160000, 150000]));
+
+  it("full limit drawn (₹1,00,000): 16.7% cushion, warns at −5%, margin call at −20%, 6 days apart", () => {
+    const r = run(1);
+    expect(r.drawn).toBe(100000);
+    expect(r.days[0].cushion).toBeCloseTo(1 - 100000 / 120000);
+    expect(r.days[1].cushion).toBeCloseTo(1 - 100000 / 114000); // 12.3% → warning
+    expect(r.warnDate).toBe("2020-03-03");
+    expect(r.days[2].cushion).toBeCloseTo(1 - 100000 / 108000); // 7.4%, still no call
+    expect(r.callDate).toBe("2020-03-09"); // limit ₹96,000 < ₹1,00,000
+    expect(r.advanceDays).toBe(6);
+    expect(r.worst.shortfall).toBeCloseTo(10000); // ₹1,00,000 − ₹90,000
+    expect(r.worst.ltv).toBeCloseTo(100000 / 150000);
   });
+
+  it("acting on the warning: repay ₹14,500 at −5%, which avoids the margin call until −25%", () => {
+    // Warning day limit ₹1,14,000 → safe loan = 75% = ₹85,500 → repay ₹14,500.
+    // Later limits are ₹1,08,000, ₹96,000 and ₹90,000, all above ₹85,500.
+    const { ifActed } = run(1);
+    expect(ifActed!.repay).toBeCloseTo(14500, 0);
+    expect(ifActed!.callDate).toBeNull();
+  });
+
+  it("half the limit drawn: never near a margin call, so no warning either", () => {
+    const r = run(0.5);
+    expect(r.worst.cushion).toBeCloseTo(1 - 50000 / 90000); // 44%
+    expect([r.warnDate, r.callDate, r.advanceDays]).toEqual([null, null, null]);
+  });
+
+  it("an earlier warning level never warns later", () => {
+    const at = (amber: number) => run(0.85, { ...CONFIG, alert: { ...CONFIG.alert, amber } }).warnDate;
+    expect(at(0.25)! <= at(0.15)!).toBe(true);
+  });
+
+  it("a missing price series is an error, not a silent zero", () =>
+    expect(() => replay({ holdings: [fund], pledgedIds: ["f"], prices: {}, dates, drawShare: 1 })).toThrow("No price"));
 });

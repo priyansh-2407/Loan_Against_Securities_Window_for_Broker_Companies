@@ -114,6 +114,7 @@ This is a **prototype with a simulated lender**. No real money, no real lending,
 - Copy must never promise the loan "pays itself": payouts *can help cover* interest.
 
 ### F8. Crash replay (case study evidence page)
+- Lives at `/replay`, linked from the README. **Not in the app's menus:** 53% fear losing their investments, so a crash chart isn't a borrower feature.
 - Replay **real historical prices** for the demo portfolio over a real crash window (default: 1 Jan – 30 Apr 2020), day by day.
 - Chart: LTV over time against the margin-call line, with markers for **when our early warning (cushion < 15%) would fire** vs **when the margin call fires**.
 - Output: **"days of advance warning"**, and a comparison at different starting draw levels (e.g. 50%, 70%, 100% of limit). These numbers go into the case study.

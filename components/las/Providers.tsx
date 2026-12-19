@@ -1,4 +1,5 @@
 "use client";
+import { usePathname } from "next/navigation";
 import { Suspense, useEffect } from "react";
 import { Toaster } from "sonner";
 import { DevDataToggle } from "./DevDataToggle";
@@ -11,7 +12,9 @@ export function Providers({ children }: { children: React.ReactNode }) {
   const theme = useApp((s) => s.theme);
   const textSize = useApp((s) => s.textSize);
   const hydrated = useApp((s) => s.hydrated);
-  const askLanguage = useApp((s) => s.hydrated && !s.langChosen);
+  // The case study page is opened from outside the app, so it never asks for a language first.
+  const standalone = usePathname() === "/replay";
+  const askLanguage = useApp((s) => s.hydrated && !s.langChosen) && !standalone;
 
   useEffect(() => {
     void useApp.persist.rehydrate();

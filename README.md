@@ -27,8 +27,25 @@ Full research: [`docs/RESEARCH.md`](docs/RESEARCH.md).
 5. **Loan health dashboard:** stress-test slider, tiered early warnings, one-tap fixes
 6. **Margin call flow:** shortfall, 7-day countdown, exactly what would be sold
 7. **REIT/InvIT payouts settle interest:** distributions offset monthly interest
-8. **Crash replay:** real 2020 prices replayed to measure how many days of warning borrowers would get
+8. **Crash replay** (`/replay`, a case study page outside the app's menus): real 2020 prices replayed to measure how many days of warning borrowers would get
 9. **Analytics:** conversion funnel and safety guardrails
+
+## Evidence: the 2020 crash replay
+
+The demo portfolio run through real daily prices, 1 January to 30 April 2020, with nobody repaying. Open `/replay` to play it.
+
+| Borrowed (share of limit) | Early warning | Margin call | Notice |
+|---|---|---|---|
+| 50% | None | None | – |
+| 70% | 23 Mar 2020 | None | – |
+| 90% | 12 Mar 2020 | 18 Mar 2020 | **6 days** |
+| 100% | 27 Feb 2020 (first on 3 Feb, then off again) | 16 Mar 2020 | **18 days** |
+
+- **How much you borrow matters most.** At 70% of the limit or less, there was no margin call.
+- **The warning gave time to act, but not much.** At 90%, one repayment of ₹33,447 on warning day would have avoided the margin call.
+- **At the full limit, a warning isn't enough by itself,** which is why the safety cushion appears before the money is withdrawn.
+
+Limits: one crash, one sample portfolio, end-of-day prices. The findings are pinned by tests in `lib/data/crash.test.ts`. Refresh the prices with `npm run prices` (mfapi.in and Yahoo Finance).
 
 ## Status
 
@@ -36,4 +53,12 @@ In development. Product spec and working rules for contributors (and Claude Code
 
 ## Run it locally
 
-_Setup steps will be added once the app is scaffolded._
+```bash
+npm install
+```
+
+```bash
+npm run dev
+```
+
+Then open http://localhost:3000. Run the calculation tests with `npm test`.

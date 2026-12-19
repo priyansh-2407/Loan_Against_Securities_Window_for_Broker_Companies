@@ -1,112 +1,126 @@
 /**
- * Crash replay (F8): replay real daily prices and measure how much advance
- * warning our early alert (cushion < 15%) gives before the margin call (cushion < 0).
+ * Crash replay (F8): run a loan through real historical prices, day by day.
  *
- * Setup: on day 0 the user pledges everything and draws `drawPct` of the lending limit.
- * The drawn amount stays fixed (we ignore interest over a few months);
- * each day the margin-call limit moves with prices, and the cushion is measured against it.
+ * Method, kept deliberately simple so it can be explained:
+ * - Each holding starts at its demo value on the first day, then moves by the real % change.
+ *   Example: demo price ₹200, real price 80 → 60 (−25%), so the replay price goes ₹200 → ₹150.
+ * - The loan is drawn on day one as a share of the limit (50%, 70%, 100%) and doesn't change:
+ *   nobody repays, pledges or is sold, so we see what the warnings alone would have done.
+ * - Only prices up to that day are used. A fund's NAV comes out in the evening, so "warning day"
+ *   means after that day's close.
  */
 import { CONFIG, type Config } from "@/config/defaults";
 import { daysBetween } from "./dates";
 import { callLimit, eligibleLimit, pledgedValue } from "./eligibility";
+import { repayToSafe } from "./loan";
 import { alertTier, cushion } from "./risk";
 import type { Holding } from "./types";
 
-export interface PricePoint {
-  date: string;
-  price: number;
-}
+/** [date, price] pairs, oldest first. */
+export type PriceSeries = readonly (readonly [string, number])[];
 
 export interface ReplayDay {
   date: string;
+  /** Value of the pledged holdings. */
   value: number;
-  /** Lending limit that day (what could be withdrawn). */
-  limit: number;
-  /** Margin-call limit that day: the loan must stay under this. */
-  callLimit: number;
-  drawn: number;
-  cushion: number;
-  /** Actual LTV of the loan: drawn ÷ collateral value. */
+  /** Loan ÷ value. */
   ltv: number;
-  /** Margin-call line as an LTV: callLimit ÷ value (the weighted margin-call LTV). */
-  maxLtv: number;
+  /** The LTV at which a margin call fires (moves slightly as the mix of holdings changes). */
+  callLtv: number;
+  cushion: number;
+  shortfall: number;
 }
 
 export interface ReplayResult {
-  days: ReplayDay[];
   drawn: number;
-  earlyWarningDate: string | null;
-  marginCallDate: string | null;
-  /** Trading days between the warning and the margin call (null if either never happens). */
-  tradingDaysOfWarning: number | null;
-  calendarDaysOfWarning: number | null;
-  /** Lowest cushion over the window. */
-  worstCushion: number;
+  days: ReplayDay[];
+  /** First day the cushion was below the early-warning level. */
+  warnDate: string | null;
+  /** First day the loan was above the margin-call limit. */
+  callDate: string | null;
+  /** Calendar days from the warning to the margin call; null if either never happened. */
+  advanceDays: number | null;
+  worst: ReplayDay;
+  /**
+   * If the borrower had followed the app's fix once, on warning day: repay enough to get back to a
+   * safe cushion. `callDate` is when a margin call would still have come, or null if avoided.
+   */
+  ifActed: { repay: number; callDate: string | null } | null;
+  /**
+   * Start of the unbroken warning that led to the margin call. Later than `warnDate` when prices
+   * recovered for a while and the first warning switched off again, so we never overstate the notice.
+   */
+  steadyFrom: string | null;
+  steadyDays: number | null;
 }
 
-/**
- * Line up several price series on one calendar of dates.
- * MF NAVs and exchange prices have different holidays, so a missing day
- * carries the last known price forward. Dates before a series starts use its first price.
- */
-export function alignSeries(series: Record<string, PricePoint[]>): {
-  dates: string[];
-  prices: Record<string, number[]>;
-} {
-  const dates = [...new Set(Object.values(series).flatMap((s) => s.map((p) => p.date)))].sort();
-  const prices: Record<string, number[]> = {};
-  for (const [id, s] of Object.entries(series)) {
-    const sorted = [...s].sort((a, b) => a.date.localeCompare(b.date));
-    let j = 0;
-    let last = sorted[0]?.price ?? 0;
-    prices[id] = dates.map((d) => {
-      while (j < sorted.length && sorted[j].date <= d) last = sorted[j++].price;
-      return last;
-    });
+/** Last price on or before `date` (markets and funds skip different holidays). */
+export function priceOn(series: PriceSeries, date: string): number | null {
+  let found: number | null = null;
+  for (const [d, p] of series) {
+    if (d > date) break;
+    found = p;
   }
-  return { dates, prices };
+  return found;
 }
 
 export function replay(
-  holdings: Holding[],
-  series: Record<string, PricePoint[]>,
-  drawPct: number,
+  input: {
+    holdings: readonly Holding[];
+    pledgedIds: readonly string[];
+    prices: Readonly<Record<string, PriceSeries>>;
+    /** Days to replay, oldest first. The loan is drawn on the first. */
+    dates: readonly string[];
+    /** Share of the day-one limit drawn, e.g. 0.7. */
+    drawShare: number;
+  },
   cfg: Config = CONFIG,
 ): ReplayResult {
-  const ids = holdings.filter((h) => series[h.id]?.length).map((h) => h.id);
-  const { dates, prices } = alignSeries(Object.fromEntries(ids.map((id) => [id, series[id]])));
-  const used = holdings.filter((h) => ids.includes(h.id));
-
-  const dayHoldings = (i: number) => used.map((h) => ({ ...h, price: prices[h.id][i] }));
-  const limit0 = dates.length ? eligibleLimit(dayHoldings(0), ids, cfg) : 0;
-  const drawn = limit0 * drawPct;
-
-  const days: ReplayDay[] = dates.map((date, i) => {
-    const hs = dayHoldings(i);
-    const value = pledgedValue(hs, ids);
-    const call = callLimit(hs, ids, cfg);
+  const { pledgedIds, prices, dates, drawShare } = input;
+  const pledged = input.holdings.filter((h) => pledgedIds.includes(h.id));
+  const start = new Map(
+    pledged.map((h) => {
+      const p = prices[h.id] && priceOn(prices[h.id], dates[0]);
+      if (!p) throw new Error(`No price for ${h.id} on ${dates[0]}`);
+      return [h.id, p] as const;
+    }),
+  );
+  const drawn = eligibleLimit(pledged, pledgedIds, cfg) * drawShare;
+  const days = dates.map((date): ReplayDay => {
+    const now = pledged.map((h) => ({ ...h, price: h.price * (priceOn(prices[h.id], date)! / start.get(h.id)!) }));
+    const value = pledgedValue(now, pledgedIds);
+    const limit = callLimit(now, pledgedIds, cfg);
     return {
       date,
       value,
-      limit: eligibleLimit(hs, ids, cfg),
-      callLimit: call,
-      drawn,
-      cushion: cushion(drawn, call),
-      ltv: value > 0 ? drawn / value : 0,
-      maxLtv: value > 0 ? call / value : 0,
+      ltv: drawn / value,
+      callLtv: limit / value,
+      cushion: cushion(drawn, limit),
+      shortfall: Math.max(0, drawn - limit),
     };
   });
-
-  const warnIdx = days.findIndex((d) => alertTier(d.cushion, cfg) !== "none");
-  const callIdx = days.findIndex((d) => d.cushion < 0);
-  const both = warnIdx >= 0 && callIdx >= 0;
+  const warnDate = days.find((d) => alertTier(d.cushion, cfg) !== "none")?.date ?? null;
+  const callDate = days.find((d) => d.cushion < 0)?.date ?? null;
+  const warnDay = days.find((d) => d.date === warnDate);
+  let ifActed: ReplayResult["ifActed"] = null;
+  if (warnDay) {
+    const repay = repayToSafe(drawn, warnDay.value * warnDay.callLtv, cfg.band.green);
+    const still = days.find((d) => d.date > warnDay.date && drawn - repay > d.value * d.callLtv);
+    ifActed = { repay, callDate: still?.date ?? null };
+  }
+  let steadyFrom: string | null = null;
+  for (let i = days.findIndex((d) => d.date === callDate); i >= 0 && alertTier(days[i].cushion, cfg) !== "none"; i--) {
+    steadyFrom = days[i].date;
+  }
   return {
-    days,
+    ifActed,
+    steadyFrom,
+    steadyDays: steadyFrom && callDate ? daysBetween(steadyFrom, callDate) : null,
     drawn,
-    earlyWarningDate: warnIdx >= 0 ? days[warnIdx].date : null,
-    marginCallDate: callIdx >= 0 ? days[callIdx].date : null,
-    tradingDaysOfWarning: both ? callIdx - warnIdx : null,
-    calendarDaysOfWarning: both ? daysBetween(days[warnIdx].date, days[callIdx].date) : null,
-    worstCushion: days.reduce((m, d) => Math.min(m, d.cushion), Infinity),
+    days,
+    warnDate,
+    callDate,
+    advanceDays: warnDate && callDate ? daysBetween(warnDate, callDate) : null,
+    worst: days.reduce((a, b) => (b.cushion < a.cushion ? b : a)),
   };
 }
