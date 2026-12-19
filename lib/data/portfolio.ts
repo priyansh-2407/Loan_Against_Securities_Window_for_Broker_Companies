@@ -82,8 +82,10 @@ export const DEMO_PORTFOLIO: DemoHolding[] = [
     short: "NIFTY FUT",
     kind: "fno",
     units: 75,
-    price: 0, // F&O shows as "not eligible"; no collateral value
-    avgCost: 0,
+    // Demo assumption: the MARGIN DEPOSIT per unit (₹3,000 × 75 = ₹2,25,000), which is the investor's
+    // own money. Not the contract value, which is several times larger and isn't owned.
+    price: 3000,
+    avgCost: 3000,
     buyDate: "2026-12-01",
     source: {},
   },

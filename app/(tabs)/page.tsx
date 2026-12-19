@@ -69,7 +69,7 @@ function HomeContent() {
         )}
         {pledge.pledged > 0 && (
           <>
-            <dl className="tabular mt-4 grid grid-cols-2 gap-4 border-t border-hero-track pt-3">
+            <dl className="tabular mt-4 flex flex-wrap gap-x-6 gap-y-2 border-t border-hero-track pt-3">
               <div>
                 <dt className="flex items-center gap-1 text-[0.8125rem] text-hero-muted">
                   <Lock aria-hidden size={13} strokeWidth={2.25} /> {t("home.pledged")}
@@ -80,6 +80,12 @@ function HomeContent() {
                 <dt className="text-[0.8125rem] text-hero-muted">{t("home.free")}</dt>
                 <dd className="text-[1.0625rem] font-semibold">{formatINR(pledge.free)}</dd>
               </div>
+              {pledge.ineligible > 0 && (
+                <div>
+                  <dt className="text-[0.8125rem] text-hero-muted">{t("home.cantPledge")}</dt>
+                  <dd className="text-[1.0625rem] font-semibold">{formatINR(pledge.ineligible)}</dd>
+                </div>
+              )}
             </dl>
             <p className="mt-2 text-pretty text-[0.8125rem] text-hero-muted">{t("home.pledgedNote")}</p>
           </>
@@ -114,9 +120,9 @@ function HomeContent() {
                     </p>
                     <p className="tabular text-[0.8125rem] text-ink-muted">
                       {t(h.units === 1 ? "home.unit" : "home.units", { units })}
-                      {!eligible && h.price > 0 && ` · ${t("home.notEligibleNote")}`}
+                      {!eligible && h.price > 0 && h.kind !== "fno" && ` · ${t("home.notEligibleNote")}`}
                     </p>
-                    {/* A futures position is a contract, not something owned, so it has no value to add to the total. */}
+                    {/* A futures position counts at its margin deposit: the investor's own money, not the contract value. */}
                     {h.kind === "fno" && <p className="text-pretty text-[0.8125rem] text-ink-muted">{t("home.fnoNote")}</p>}
                     {locked > 0 && (
                       <p className="tabular mt-0.5 flex items-start gap-1 text-[0.8125rem] font-medium text-primary">
@@ -131,14 +137,14 @@ function HomeContent() {
                     {h.price > 0 ? (
                       <>
                         {formatINR(holdingValue(h))}
-                        {h.units > 0 && (
+                        {h.units > 0 && h.kind !== "fno" && (
                           <span className={`block text-[0.8125rem] ${g.amount >= 0 ? "text-safe" : "text-risk"}`}>
                             {signed(g.amount, formatPct(Math.abs(g.pct), 1))}
                           </span>
                         )}
                       </>
                     ) : (
-                      <span className="text-[0.8125rem] font-normal text-ink-muted">{t(h.kind === "fno" ? "home.notCounted" : "home.notEligible")}</span>
+                      <span className="text-[0.8125rem] font-normal text-ink-muted">{t("home.notEligible")}</span>
                     )}
                   </p>
                 </li>

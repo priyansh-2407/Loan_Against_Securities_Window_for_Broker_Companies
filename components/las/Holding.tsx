@@ -7,7 +7,11 @@ const HOLDING_COLOURS = ["var(--h1)", "var(--h2)", "var(--h3)", "var(--h4)", "va
 
 export function useHoldingColour() {
   const holdings = useApp((s) => s.holdings);
-  return (id: string) => HOLDING_COLOURS[Math.max(0, holdings.findIndex((h) => h.id === id)) % HOLDING_COLOURS.length];
+  return (id: string) => {
+    const i = Math.max(0, holdings.findIndex((h) => h.id === id));
+    // Futures are a deposit, not an investment: neutral, so they never share a fund's colour.
+    return holdings[i]?.kind === "fno" ? "var(--ink-muted)" : HOLDING_COLOURS[i % HOLDING_COLOURS.length];
+  };
 }
 
 /** Two-letter avatar from the short name, coloured per holding (decorative). */

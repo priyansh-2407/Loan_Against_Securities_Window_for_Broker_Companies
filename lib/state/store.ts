@@ -233,7 +233,9 @@ export const useApp = create<State>()(
       moveMarket: (pct) => {
         set((s) => ({
           basePrices: s.basePrices ?? Object.fromEntries(s.holdings.map((h) => [h.id, h.price])),
-          holdings: s.holdings.map((h) => ({ ...h, price: Math.max(0, h.price * (1 + pct)) })),
+          // Futures are held as a margin deposit, which doesn't move with prices (their daily profit or
+          // loss isn't simulated).
+          holdings: s.holdings.map((h) => (h.kind === "fno" ? h : { ...h, price: Math.max(0, h.price * (1 + pct)) })),
           marketMove: (1 + s.marketMove) * (1 + pct) - 1,
         }));
         get().syncMarginCall();
@@ -300,7 +302,7 @@ export const useApp = create<State>()(
     }),
     {
       name: "las-demo",
-      version: 4,
+      version: 5,
       // v1 → v2: interest debits need a start date; use the first withdrawal.
       migrate: (persisted, version) => {
         const st = persisted as Partial<State>;
@@ -319,6 +321,12 @@ export const useApp = create<State>()(
         if (version < 4 && st.loan) {
           const held = new Map((st.holdings ?? []).map((h) => [h.id, h.units]));
           st.loan = { ...st.loan, pledgedUnits: Object.fromEntries(st.loan.pledgedIds.map((id) => [id, held.get(id) ?? 0])) };
+        }
+        // v4 → v5: futures now carry their margin deposit, so they count in the portfolio total.
+        if (version < 5 && st.holdings) {
+          const fut = DEMO_PORTFOLIO.find((d) => d.kind === "fno")!;
+          st.holdings = st.holdings.map((h) => (h.id === fut.id ? { ...h, price: fut.price, avgCost: fut.avgCost } : h));
+          if (st.basePrices) st.basePrices = { ...st.basePrices, [fut.id]: fut.price };
         }
         return st as State;
       },

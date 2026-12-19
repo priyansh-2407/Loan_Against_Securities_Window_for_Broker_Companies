@@ -31,8 +31,10 @@ describe("a forced sale takes only pledged units", () => {
 
 describe("pledgeSplit: the portfolio total stays whole, split into pledged and free", () => {
   it("100 of 150 fund units and no shares pledged → ₹10,000 pledged, ₹5,000 + ₹20,000 free", () =>
-    expect(pledgeSplit([fund, share], { fund: 100 })).toEqual({ pledged: 10000, free: 25000 }));
-  it("nothing pledged → all free", () => expect(pledgeSplit([fund], {})).toEqual({ pledged: 0, free: 15000 }));
+    expect(pledgeSplit([fund, share], { fund: 100 })).toEqual({ pledged: 10000, free: 25000, ineligible: 0 }));
+  it("nothing pledged → all free", () => expect(pledgeSplit([fund], {})).toEqual({ pledged: 0, free: 15000, ineligible: 0 }));
+  it("futures margin counts in the total but is never 'free to pledge': 75 × ₹3,000 = ₹2,25,000", () =>
+    expect(pledgeSplit([fund, mk("f", "fno", 75, 3000)], { fund: 150 })).toEqual({ pledged: 15000, free: 0, ineligible: 225000 }));
   it("the parts add up to the rounded total even with paise: ₹100.60 = ₹50 + ₹51", () =>
-    expect(pledgeSplit([mk("a", "equity_mf", 2, 50.3)], { a: 1 })).toEqual({ pledged: 50, free: 51 }));
+    expect(pledgeSplit([mk("a", "equity_mf", 2, 50.3)], { a: 1 })).toEqual({ pledged: 50, free: 51, ineligible: 0 }));
 });

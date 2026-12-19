@@ -48,6 +48,15 @@ describe("a margin call in the app", () => {
     expect(s().loan.marginCallStart).toBeNull();
   });
 
+  it("futures margin stays the same when the market moves, and never backs the loan", () => {
+    const fut = () => s().holdings.find((h) => h.kind === "fno")!;
+    const before = fut().units * fut().price;
+    expect(before).toBe(225000);
+    s().moveMarket(-0.1);
+    expect(fut().units * fut().price).toBe(before);
+    expect(s().loan.pledgedUnits[fut().id]).toBeUndefined();
+  });
+
   it("pledged units can't be edited away while money is owed", () => {
     s().setUnits("nifty", 100);
     expect(fund().units).toBe(1200);

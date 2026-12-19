@@ -643,8 +643,8 @@ export const en = {
   "home.pledgedAll": "All pledged",
   "home.pledgedSome": "{n} pledged",
   "home.loan.full": "You've used your full limit.",
-  "home.fnoNote": "A contract, not an investment you own. Can't be pledged.",
-  "home.notCounted": "Not in total",
+  "home.fnoNote": "Margin deposit. Can't be pledged.",
+  "home.cantPledge": "Can't be pledged",
 };
 
 export type Key = keyof typeof en;

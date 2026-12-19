@@ -13,6 +13,8 @@ describe("portfolio gain and split", () => {
     expect(portfolioGain([a, b]).amount).toBe(1000);
     expect(portfolioGain([a, b]).pct).toBeCloseTo(0.0833, 4);
   });
+  it("a futures margin deposit doesn't change the gain %", () =>
+    expect(portfolioGain([a, b, mk("f", "fno", 75, 3000)])).toEqual(portfolioGain([a, b])));
   it("split adds to 100% and skips empty holdings; empty portfolio is safe", () => {
     const s = allocation([a, b, mk("z", "share", 0, 50)]);
     expect(s.map((x) => x.id)).toEqual(["a", "b"]);
