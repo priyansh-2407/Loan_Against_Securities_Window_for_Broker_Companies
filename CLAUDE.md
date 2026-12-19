@@ -120,8 +120,8 @@ This is a **prototype with a simulated lender**. No real money, no real lending,
 - Output: **"days of advance warning"**, and a comparison at different starting draw levels (e.g. 50%, 70%, 100% of limit). These numbers go into the case study.
 
 ### F9. Analytics (demo)
-- Log events locally: `offer_seen`, `borrow_tapped`, `tutorial_started`, `tutorial_completed`, `tutorial_skipped`, `check_answered` (with correctness), `pledge_started`, `otp_confirmed`, `withdraw_started`, `withdraw_completed` (with % of limit), `alert_shown`, `fix_action`, `margin_call`, `sell_order_set`, `sell_order_changed`, `help_requested`.
-- An **Analytics screen** showing the funnel (offer seen → tapped borrow → completed tutorial → pledged → withdrew), tutorial completers vs skippers conversion, and **guardrails**: average % of limit drawn, users with cushion < 15%, margin calls, forced sales.
+- Log events locally: `offer_seen`, `borrow_tapped`, `tutorial_started`, `tutorial_completed`, `tutorial_skipped`, `check_answered` (with correctness), `pledge_started`, `otp_confirmed`, `withdraw_started`, `withdraw_completed` (with % of limit), `loan_state` (current % of limit, cushion, margin call open or not), `alert_shown`, `fix_action`, `margin_call`, `sell_order_set`, `sell_order_changed`, `help_requested`.
+- An **Analytics screen** showing the funnel (offer seen → tapped borrow → completed tutorial → pledged → withdrew), tutorial completers vs skippers conversion, and **guardrails**: average % of limit in use now (each borrower's current drawn ÷ limit), users with cushion < 15%, margin calls, forced sales.
 - Lives at `/analytics`, opened from Settings → Demo. Shows this browser's own events, or clearly labelled made-up sample data in which guide completers and skippers behave the same.
 - A "Reset demo" control.
 
@@ -198,8 +198,8 @@ RBI caps are from lender and fintech summaries of the amended Commercial Banks (
 
 - **Conversion funnel:** offer seen → tapped borrow → tutorial completed/skipped → pledged → withdrew. Key ratio: **tapped borrow → withdrew**.
 - **Guidance impact:** conversion and check-question correctness for tutorial completers vs skippers.
-- **North star:** share of borrowers who borrow and stay safe (no forced sale within 90 days).
-- **Guardrails:** average % of limit drawn, share of borrowers with cushion < 15%, margin calls per 100 loans, forced-sale rate, help requests.
+- **North star:** share of borrowers who borrow and stay safe (no forced sale within 90 days). Only borrowers past 90 days can count as safe (before that: "too early"); a forced sale counts at once; an open margin call is never safe.
+- **Guardrails:** average % of limit in use now, share of borrowers with cushion < 15%, margin calls per 100 loans, forced-sale rate, help requests.
 
 ---
 

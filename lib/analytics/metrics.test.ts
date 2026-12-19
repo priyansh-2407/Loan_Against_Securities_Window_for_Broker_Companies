@@ -65,18 +65,38 @@ describe("tapped borrow → withdrew", () => {
 });
 
 describe("north star: no forced sale within 90 days of borrowing", () => {
-  const borrow = { ...ev("a", "withdraw_completed"), date: "2026-01-01" };
-  const sale = (date: string) => ({ ...ev("a", "forced_sale"), date });
-  it("sale on day 90 counts as unsafe, day 91 doesn't", () => {
-    expect(stayedSafe([borrow, sale("2026-04-01")])).toEqual({ safe: 0, borrowers: 1 });
-    expect(stayedSafe([borrow, sale("2026-04-02")])).toEqual({ safe: 1, borrowers: 1 });
+  const at = (date: string, name: EventName, props?: AnalyticsEvent["props"]) => ({ ...ev("a", name, props), date });
+  const borrow = at("2026-01-01", "withdraw_completed");
+  const ok = (date: string) => at(date, "loan_state", { pctOfLimit: 0.5, cushion: 0.6, inCall: false });
+
+  it("day 89 is too early; day 90 with no sale is safe", () => {
+    expect(stayedSafe([borrow, ok("2026-03-31")])).toEqual({ borrowers: 1, safe: 0, judged: 0, tooEarly: 1, openCalls: 0 });
+    expect(stayedSafe([borrow, ok("2026-04-01")])).toEqual({ borrowers: 1, safe: 1, judged: 1, tooEarly: 0, openCalls: 0 });
   });
-  it("only borrowers count: the sample log has 2, both safe", () =>
-    expect(stayedSafe(events)).toEqual({ safe: 2, borrowers: 2 }));
+  it("a forced sale counts at once, without waiting 90 days", () =>
+    expect(stayedSafe([borrow, at("2026-01-20", "forced_sale")])).toMatchObject({ safe: 0, judged: 1, tooEarly: 0 }));
+  it("a sale on day 90 is unsafe; on day 91 it's outside the window", () => {
+    expect(stayedSafe([borrow, at("2026-04-01", "forced_sale")]).safe).toBe(0);
+    expect(stayedSafe([borrow, at("2026-04-02", "forced_sale")]).safe).toBe(1);
+  });
+  it("an open margin call is never safe, even after 90 days; once fixed it is", () => {
+    const call = at("2026-04-10", "margin_call");
+    expect(stayedSafe([borrow, call])).toMatchObject({ safe: 0, judged: 1, openCalls: 1 });
+    expect(stayedSafe([borrow, call, ok("2026-04-12")])).toMatchObject({ safe: 1, judged: 1, openCalls: 0 });
+  });
+  it("old events without dates are too early, not safe; s2's open margin call is flagged", () =>
+    expect(stayedSafe(events)).toEqual({ borrowers: 2, safe: 0, judged: 0, tooEarly: 2, openCalls: 1 }));
 });
 
 describe("guardrails", () => {
   it("avg % of limit drawn = (40% + 90%) ÷ 2 = 65%", () => expect(guardrails(events).avgPctOfLimitDrawn).toBeCloseTo(0.65));
+  it("uses each borrower's latest figure, not every withdrawal: one person at 20% then 60% → 60%", () => {
+    const two = [ev("x", "withdraw_completed", { pctOfLimit: 0.2 }), ev("x", "withdraw_completed", { pctOfLimit: 0.6 })];
+    expect(guardrails(two).avgPctOfLimitDrawn).toBeCloseTo(0.6);
+    // Repaid half: now 30%. Someone else who repaid everything is no longer borrowing.
+    const now = [...two, ev("x", "loan_state", { pctOfLimit: 0.3 }), ev("y", "withdraw_completed", { pctOfLimit: 0.9 }), ev("y", "loan_state", { pctOfLimit: 0 })];
+    expect(guardrails(now).avgPctOfLimitDrawn).toBeCloseTo(0.3);
+  });
   it("1 margin call across 2 borrowers = 50 per 100", () =>
     expect(guardrails(events)).toMatchObject({ borrowers: 2, below15: 1, marginCallsPer100: 50, forcedSale: 0, helpRequests: 1 }));
   it("an alert at a 22% cushion (someone chose 25%) isn't 'below 15%'", () => {

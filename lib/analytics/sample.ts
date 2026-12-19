@@ -23,12 +23,21 @@ export function sampleEvents(): AnalyticsEvent[] {
     if (turn >= 5) continue; // 15 withdraw
     const pct = [0.3, 0.45, 0.5, 0.65, 0.95][turn];
     log("withdraw_completed", { pctOfLimit: pct, cushion: 1 - pct * 0.83 });
+    // Where each loan stands at the end: three past 90 days, one only 45 days in, one in trouble.
+    if (turn < 3) log("loan_state", { pctOfLimit: pct, cushion: 1 - pct * 0.83, inCall: false }, "2026-04-20");
+    if (turn === 3) log("loan_state", { pctOfLimit: pct, cushion: 1 - pct * 0.83, inCall: false }, "2026-02-19");
     if (turn === 4) {
       log("alert_shown", { cushion: 0.12 }, "2026-02-02");
-      if (i % 3 === 0) log("fix_action", { fix: "repay" }, "2026-02-02");
-      if (i % 3 === 1) {
+      if (i % 3 === 0) {
+        log("fix_action", { fix: "repay" }, "2026-02-02");
+        log("loan_state", { pctOfLimit: 0.7, cushion: 0.42, inCall: false }, "2026-04-20");
+      } else {
         log("margin_call", {}, "2026-02-10");
+        log("loan_state", { pctOfLimit: 1.2, cushion: -0.02, inCall: true }, "2026-02-10");
+      }
+      if (i % 3 === 1) {
         log("forced_sale", {}, "2026-02-17");
+        log("loan_state", { pctOfLimit: 1, cushion: 0.17, inCall: false }, "2026-02-17");
       }
     }
   }

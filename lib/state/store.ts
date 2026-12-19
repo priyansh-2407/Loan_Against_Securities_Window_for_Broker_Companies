@@ -16,6 +16,7 @@ import {
   callLimit,
   collateral,
   eligibleLimit,
+  cushion,
   marginCall,
   marketMoveFor,
   removeSold,
@@ -265,6 +266,17 @@ export const useApp = create<State>()(
         } else if (!inCall && loan.marginCallStart) {
           set({ loan: { ...loan, marginCallStart: null } });
         }
+        // Analytics: where the loan stands after every change, so reports use today's figures.
+        const past = get().events.filter((e) => e.session === get().session && e.name === "loan_state").at(-1);
+        if (loan.drawn <= 0 && !past) return;
+        const limit = eligibleLimit(backing, loan.pledgedIds);
+        const round = (n: number) => Math.round(n * 1000) / 1000;
+        const now = {
+          pctOfLimit: loan.drawn <= 0 ? 0 : limit > 0 ? round(loan.drawn / limit) : 1,
+          cushion: round(cushion(loan.drawn, callLimit(backing, loan.pledgedIds))),
+          inCall,
+        };
+        if (past?.date !== clock || JSON.stringify(past.props) !== JSON.stringify(now)) get().track("loan_state", now);
       },
       // Everything that happens as days pass (sale, payouts, interest) is decided by the engine.
       advanceClock: (days) => {

@@ -10,6 +10,8 @@ export type EventName =
   | "otp_confirmed"
   | "withdraw_started"
   | "withdraw_completed"
+  /** Where the loan stands now: share of limit used, cushion, and whether a margin call is open. */
+  | "loan_state"
   | "alert_shown"
   | "fix_action"
   | "margin_call"

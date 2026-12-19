@@ -57,6 +57,18 @@ describe("a margin call in the app", () => {
     expect(s().loan.pledgedUnits[fut().id]).toBeUndefined();
   });
 
+  it("logs where the loan stands after each change, once per change", () => {
+    const states = () => s().events.filter((e) => e.session === s().session && e.name === "loan_state");
+    expect(states().at(-1)!.props).toEqual({ pctOfLimit: 1, cushion: 0.167, inCall: false }); // ₹60,000 of ₹60,000
+    const n = states().length;
+    s().syncMarginCall(); // nothing changed
+    expect(states()).toHaveLength(n);
+    s().repay(30000);
+    expect(states().at(-1)!.props).toMatchObject({ pctOfLimit: 0.5, inCall: false });
+    s().repay(30000);
+    expect(states().at(-1)!.props).toMatchObject({ pctOfLimit: 0 });
+  });
+
   it("the demo market buttons move each type by its own share", () => {
     const price = (id: string) => s().holdings.find((h) => h.id === id)!.price;
     const before = Object.fromEntries(s().holdings.map((h) => [h.id, h.price]));

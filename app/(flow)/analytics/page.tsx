@@ -84,8 +84,13 @@ function Analytics() {
           <section className="rounded-2xl bg-hero p-5 text-hero-ink">
             <h2 className="text-[0.9375rem] text-hero-muted">{t("an.star")}</h2>
             <p className="tabular mt-1 text-[1.75rem] font-semibold leading-tight">
-              {star.borrowers ? of(star.safe, star.borrowers) : t("an.noBorrowers")}
+              {star.judged ? of(star.safe, star.judged) : t(star.borrowers ? "an.tooEarly" : "an.noBorrowers")}
             </p>
+            {star.borrowers > 0 && (
+              <p className="tabular mt-1 text-[0.9375rem] font-medium">
+                {t("an.starRest", { early: star.tooEarly, open: star.openCalls, n: SAFE_DAYS })}
+              </p>
+            )}
             <p className="mt-1 text-pretty text-[0.875rem]">{t("an.starNote", { n: SAFE_DAYS })}</p>
           </section>
 

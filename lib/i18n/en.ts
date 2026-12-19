@@ -588,7 +588,7 @@ export const en = {
   "an.of": "{n} of {total} ({pct})",
   "an.star": "Borrowed and stayed safe",
   "an.noBorrowers": "No loans yet",
-  "an.starNote": "Our main goal: no forced sale within {n} days of borrowing. We don't aim for bigger loans.",
+  "an.starNote": "Our main goal: no forced sale within {n} days of borrowing. Only people past {n} days can count as safe. A forced sale counts straight away, and an open margin call is never safe. We don't aim for bigger loans.",
   "an.funnel": "From offer to money",
   "an.funnelNote": "Where people stop tells us what to fix first.",
   "an.stage.offer_seen": "Saw the offer",
@@ -605,7 +605,7 @@ export const en = {
   "an.correct": "Got the 20% fall question right",
   "an.guard": "Safety checks",
   "an.guardNote": "If any of these gets worse, growth isn't worth it.",
-  "an.avgDraw": "Average share of limit used",
+  "an.avgDraw": "Share of limit used now, average",
   "an.below15": "Cushion fell below 15%",
   "an.acted": "Acted after a warning",
   "an.calls": "Margin calls per 100 borrowers",
@@ -648,6 +648,8 @@ export const en = {
   "wd.crash.no": "At this amount, your loan would not have survived the 2020 crash.",
   "whatif.types": "Shares and equity funds fall this much, REITs about two thirds of it. Liquid and debt funds stay put.",
   "whatif.closedMarket": "If the share market falls {pct}: {result}",
+  "an.tooEarly": "Too early to say",
+  "an.starRest": "Under {n} days: {early} · In a margin call now: {open}",
 };
 
 export type Key = keyof typeof en;

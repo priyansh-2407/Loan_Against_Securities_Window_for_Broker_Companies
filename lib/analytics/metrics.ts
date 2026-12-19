@@ -45,23 +45,63 @@ export function tappedToWithdrew(events: AnalyticsEvent[]): { withdrew: number; 
 
 export const SAFE_DAYS = 90;
 
+export interface SafeResult {
+  borrowers: number;
+  /** Past 90 days with no forced sale in that window and no margin call open. */
+  safe: number;
+  /** Everyone we can judge: past 90 days, or already had a forced sale. The headline is safe ÷ judged. */
+  judged: number;
+  /** Borrowed less than 90 days ago and no forced sale so far: too early to call safe. */
+  tooEarly: number;
+  /** In a margin call right now. Never counted as safe, however long ago they borrowed. */
+  openCalls: number;
+}
+
 /**
  * North star: borrowers with no forced sale within 90 days of their first withdrawal.
- * Days follow the simulated clock. Old events without a date count as inside the window.
+ * Days follow the simulated clock, up to the last thing that happened in that person's demo.
+ * A forced sale counts against us at once; "safe" has to wait the full 90 days.
  */
-export function stayedSafe(events: AnalyticsEvent[]): { safe: number; borrowers: number } {
-  const first = new Map<string, AnalyticsEvent>();
-  for (const e of events) if (e.name === "withdraw_completed" && !first.has(e.session)) first.set(e.session, e);
-  const sold = new Set(
-    events
-      .filter((e) => {
-        const start = first.get(e.session);
-        if (e.name !== "forced_sale" || !start) return false;
-        return !e.date || !start.date || daysBetween(start.date, e.date) <= SAFE_DAYS;
-      })
-      .map((e) => e.session),
-  );
-  return { safe: first.size - sold.size, borrowers: first.size };
+export function stayedSafe(events: AnalyticsEvent[]): SafeResult {
+  const r: SafeResult = { borrowers: 0, safe: 0, judged: 0, tooEarly: 0, openCalls: 0 };
+  const open = openCalls(events);
+  for (const session of sessionsWith(events, ["withdraw_completed"])) {
+    const own = events.filter((e) => e.session === session);
+    const start = own.find((e) => e.name === "withdraw_completed")!.date;
+    const last = own.reduce<string | undefined>((m, e) => (e.date && (!m || e.date > m) ? e.date : m), undefined);
+    const days = start && last ? daysBetween(start, last) : 0;
+    const sold = own.some((e) => e.name === "forced_sale" && (!e.date || !start || daysBetween(start, e.date) <= SAFE_DAYS));
+    r.borrowers++;
+    if (open.has(session)) r.openCalls++;
+    if (!sold && days < SAFE_DAYS) r.tooEarly++;
+    else {
+      r.judged++;
+      if (!sold && !open.has(session)) r.safe++;
+    }
+  }
+  return r;
+}
+
+/** People whose last word is a margin call: it started, and nothing since says it ended. */
+function openCalls(events: AnalyticsEvent[]): Set<string> {
+  const open = new Set<string>();
+  for (const e of events) {
+    if (e.name === "margin_call" || (e.name === "loan_state" && e.props?.inCall === true)) open.add(e.session);
+    else if (e.name === "forced_sale" || e.name === "loan_state") open.delete(e.session);
+  }
+  return open;
+}
+
+/**
+ * Share of the limit each borrower is using NOW (not the average of every withdrawal they made).
+ * Someone who has repaid everything isn't borrowing any more, so they're left out.
+ */
+function currentUse(events: AnalyticsEvent[]): number[] {
+  const now = new Map<string, number>();
+  for (const e of events)
+    if ((e.name === "loan_state" || e.name === "withdraw_completed") && typeof e.props?.pctOfLimit === "number")
+      now.set(e.session, e.props.pctOfLimit);
+  return [...now.values()].filter((v) => v > 0);
 }
 
 export interface GroupStats {
@@ -98,7 +138,7 @@ export function guidanceImpact(events: AnalyticsEvent[]): { completed: GroupStat
 
 export interface Guardrails {
   borrowers: number;
-  /** Average share of the limit in use after each withdrawal (0–1), null if none. */
+  /** Average of each current borrower's share of limit in use (0–1), null if none. */
   avgPctOfLimitDrawn: number | null;
   /** Borrowers whose cushion was seen below 15%, whatever warning level they chose. */
   below15: number;
@@ -113,17 +153,15 @@ export interface Guardrails {
 
 export function guardrails(events: AnalyticsEvent[]): Guardrails {
   const borrowers = sessionsWith(events, ["withdraw_completed"]);
-  const draws = events
-    .filter((e) => e.name === "withdraw_completed" && typeof e.props?.pctOfLimit === "number")
-    .map((e) => e.props!.pctOfLimit as number);
+  const draws = currentUse(events);
   const low = new Set(
     events
       .filter(
         (e) =>
           e.name === "margin_call" ||
-          ((e.name === "withdraw_completed" || e.name === "alert_shown") &&
+          (["withdraw_completed", "alert_shown", "loan_state"].includes(e.name) &&
             typeof e.props?.cushion === "number" &&
-            e.props.cushion < CONFIG.alert.amber),
+            e.props.cushion < CONFIG.band.amber),
       )
       .map((e) => e.session),
   );
