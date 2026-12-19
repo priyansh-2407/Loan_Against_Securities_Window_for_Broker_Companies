@@ -56,9 +56,9 @@ export function interestDue(ledger: readonly LedgerEntry[], since: string, debit
 }
 
 /**
- * Smallest repayment that brings the cushion back to `target` (25% "safe" by default).
+ * Smallest repayment that brings the cushion back to `target` (40%, where green starts, by default).
  * Cushion = 1 − drawn ÷ margin-call limit, so drawn must fall to that limit × (1 − target).
- * Example: margin-call limit ₹2,00,000, drawn ₹1,80,000 → ₹1,80,000 − ₹1,50,000 = ₹30,000.
+ * Example: margin-call limit ₹2,00,000, drawn ₹1,80,000 → ₹1,80,000 − ₹1,20,000 = ₹60,000.
  */
 export function repayToSafe(drawn: number, callLimit: number, target: number = CONFIG.band.green): number {
   return Math.max(0, Math.ceil(drawn - callLimit * (1 - target)));

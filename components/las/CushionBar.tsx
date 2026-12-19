@@ -2,15 +2,15 @@
 /**
  * Live safety cushion (F4, reused on the dashboard).
  * The bar fills with how much of the limit is used; colour AND a text label say the band,
- * so meaning never rests on colour alone. Thresholds come from the engine (25% / 10%).
+ * so meaning never rests on colour alone. Thresholds come from useLoanConfig (40% / 15%).
  * `limit` is the MARGIN-CALL limit (Σ value × margin-call LTV): the bar's end is where a margin call starts.
  * Research: 47% would take more than they need; 27% understood what a 20% fall does.
  */
 import { OctagonAlert, ShieldCheck, TriangleAlert } from "lucide-react";
 import { useEffect, useRef } from "react";
-import { CONFIG } from "@/config/defaults";
 import { cushion, cushionBand, formatINRShort, formatPct, type Band } from "@/lib/engine";
 import { useT, type Key } from "@/lib/i18n";
+import { useCrashFall, useLoanConfig } from "@/lib/state/store";
 
 const TONE: Record<Band, { pill: string; fill: string; Icon: typeof ShieldCheck }> = {
   green: { pill: "bg-safe-tint text-safe", fill: "bg-safe", Icon: ShieldCheck },
@@ -21,7 +21,9 @@ const TONE: Record<Band, { pill: string; fill: string; Icon: typeof ShieldCheck 
 export function CushionBar({ used, limit, compact = false }: { used: number; limit: number; compact?: boolean }) {
   const t = useT();
   const c = cushion(used, limit);
-  const band = cushionBand(c);
+  const cfg = useLoanConfig();
+  const fall = useCrashFall();
+  const band = cushionBand(c, cfg);
   const over = used > limit;
   const fill = limit > 0 ? Math.min(1, Math.max(0, used / limit)) : 0;
   const pct = formatPct(Math.max(0, c));
@@ -59,9 +61,9 @@ export function CushionBar({ used, limit, compact = false }: { used: number; lim
           className={`cushion-fill absolute inset-0 origin-left ${fillTone}`}
           style={{ transform: `scaleX(${fill})` }}
         />
-        {/* Band edges: past 75% used is "watch", past 90% is "risky". */}
-        <span aria-hidden className="absolute inset-y-0 w-0.5 bg-card" style={{ left: `${(1 - CONFIG.band.green) * 100}%` }} />
-        <span aria-hidden className="absolute inset-y-0 w-0.5 bg-card" style={{ left: `${(1 - CONFIG.band.amber) * 100}%` }} />
+        {/* Band edges: where "watch" and "risky" begin. */}
+        <span aria-hidden className="absolute inset-y-0 w-0.5 bg-card" style={{ left: `${(1 - cfg.band.green) * 100}%` }} />
+        <span aria-hidden className="absolute inset-y-0 w-0.5 bg-card" style={{ left: `${(1 - cfg.band.amber) * 100}%` }} />
       </div>
       <div className="tabular mt-1.5 flex justify-between text-[0.8125rem] text-ink-muted">
         <span>₹0</span>
@@ -76,6 +78,13 @@ export function CushionBar({ used, limit, compact = false }: { used: number; lim
               : c < 0.005
                 ? t("wd.msg.edge")
                 : t(`wd.msg.${band}` as Key, { pct })}
+        </p>
+      )}
+      {/* Worked out from the borrower's own holdings on real 2020 prices; nothing shown without them.
+          Not shown in red: "would have survived" next to "Risky" would blunt the warning. */}
+      {!compact && used > 0 && fall !== null && band !== "red" && (
+        <p className={`mt-1.5 text-[0.875rem] font-medium leading-snug ${c >= fall ? "text-safe" : "text-watch"}`}>
+          {t(c >= fall ? "wd.crash.yes" : "wd.crash.no")}
         </p>
       )}
     </section>

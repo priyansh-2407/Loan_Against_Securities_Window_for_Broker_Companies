@@ -52,12 +52,12 @@ describe("interestDue: debited on the 1st for the days since the last debit", ()
     expect(interestDue(ledger, "2027-02-01", "2027-03-01")).toBeCloseTo(1001.1, 1));
 });
 
-describe("repayToSafe: smallest repayment back to a 25% cushion", () => {
-  it("limit ₹2L, drawn ₹1.8L → repay ₹30,000", () => expect(repayToSafe(180000, 200000)).toBe(30000));
+describe("repayToSafe: smallest repayment back to a 40% cushion", () => {
+  it("limit ₹2L, drawn ₹1.8L → repay ₹60,000", () => expect(repayToSafe(180000, 200000)).toBe(60000));
   it("already safe → 0", () => expect(repayToSafe(100000, 200000)).toBe(0));
-  it("in a margin call (drawn ₹2.2L > limit ₹2L) → ₹70,000", () => expect(repayToSafe(220000, 200000)).toBe(70000));
-  it("rounds up to whole rupees so the target is actually reached: 1,00,000 − 99,999.75 → ₹1", () =>
-    expect(repayToSafe(100000, 133333)).toBe(1));
+  it("in a margin call (drawn ₹2.2L > limit ₹2L) → ₹1,00,000", () => expect(repayToSafe(220000, 200000)).toBe(100000));
+  it("rounds up to whole rupees so the target is actually reached: 1,00,000 − 99,999.60 → ₹1", () =>
+    expect(repayToSafe(100000, 166666)).toBe(1));
 });
 
 describe("pledgeMorePotential", () => {

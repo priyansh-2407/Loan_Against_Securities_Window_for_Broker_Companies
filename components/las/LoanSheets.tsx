@@ -1,7 +1,7 @@
 "use client";
 /**
  * Dashboard fix sheets (F5):
- * - RepaySheet: repay part or all, with a one-tap "back to 25%" amount from the engine.
+ * - RepaySheet: repay part or all, with a one-tap "back to safe" amount from the engine.
  * - SaleSheet: exactly what the lender would sell at a given fall, in the user's order,
  *   plus editing the order itself (sell_order_changed).
  */
@@ -26,7 +26,7 @@ import {
   stress,
 } from "@/lib/engine";
 import { useT } from "@/lib/i18n";
-import { useApp, useCollateral } from "@/lib/state/store";
+import { useApp, useCollateral, useLoanConfig } from "@/lib/state/store";
 
 export function RepaySheet({
   open,
@@ -40,13 +40,14 @@ export function RepaySheet({
 }) {
   const t = useT();
   const { callLim, shortfall } = useLoanNumbers();
+  const cfg = useLoanConfig();
   const loan = useApp((s) => s.loan);
   const repay = useApp((s) => s.repay);
   const track = useApp((s) => s.track);
   const clock = useApp((s) => s.clock);
-  // Cushion and "back to 25%" are measured against the margin-call limit.
+  // Cushion and "back to safe" are measured against the margin-call limit.
   const drawn = loan.drawn;
-  const toSafe = Math.min(drawn, repayToSafe(drawn, callLim));
+  const toSafe = Math.min(drawn, repayToSafe(drawn, callLim, cfg.band.green));
   // In a margin call, the smallest repayment that ends it: back within the lending limit.
   const endCall = Math.min(drawn, shortfall);
   const [amount, setAmount] = useState(0);
@@ -105,7 +106,7 @@ export function RepaySheet({
           )}
           {toSafe > 0 && toSafe < drawn && (
             <Chip active={amount === toSafe} onClick={() => setAmount(toSafe)}>
-              {t("repay.toSafe", { amount: formatINRShort(toSafe) })}
+              {t("repay.toSafe", { target: formatPct(cfg.band.green), amount: formatINRShort(toSafe) })}
             </Chip>
           )}
           <Chip active={amount === drawn} onClick={() => setAmount(drawn)}>

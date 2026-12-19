@@ -7,6 +7,7 @@ import { useMemo } from "react";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import type { AnalyticsEvent, EventName } from "@/lib/analytics/events";
+import { crashFall, safeLevel } from "@/lib/data/crash";
 import { DEMO_PORTFOLIO, type DemoHolding } from "@/lib/data/portfolio";
 import { CONFIG, type Config } from "@/config/defaults";
 import {
@@ -340,10 +341,17 @@ export const useApp = create<State>()(
   ),
 );
 
-/** Config with the borrower's own early-warning level, for alertTier() and stress(). */
+/** Config with the borrower's own early-warning level, and green set for what they've pledged. */
 export function useLoanConfig(): Config {
   const warnAt = useApp((s) => s.warnAt);
-  return { ...CONFIG, alert: { ...CONFIG.alert, amber: warnAt } };
+  const green = safeLevel(useCrashFall());
+  return { ...CONFIG, alert: { ...CONFIG.alert, amber: warnAt }, band: { ...CONFIG.band, green } };
+}
+
+/** How far what's pledged would have fallen in 2020 (null = we can't say). Survives if cushion ≥ this. */
+export function useCrashFall(): number | null {
+  const backing = useCollateral();
+  return useMemo(() => crashFall(backing), [backing]);
 }
 
 /** What backs the loan: each holding with only its pledged units. Use this for every loan number. */

@@ -64,6 +64,28 @@ export function priceOn(series: PriceSeries, date: string): number | null {
   return found;
 }
 
+/**
+ * The biggest fall in the MARGIN-CALL limit these holdings would have seen over `dates`, from day one.
+ * A loan survives if its cushion on day one is at least this: the limit then never drops below the loan.
+ * Example: limit ₹1,20,000 falls at worst to ₹80,000 → 33.3%. A 35% cushion survives, 30% doesn't.
+ */
+export function worstFall(
+  holdings: readonly Holding[],
+  prices: Readonly<Record<string, PriceSeries>>,
+  dates: readonly string[],
+  cfg: Config = CONFIG,
+): number {
+  const ids = holdings.map((h) => h.id);
+  const limits = dates.map((date) =>
+    callLimit(
+      holdings.map((h) => ({ ...h, price: h.price * (priceOn(prices[h.id], date)! / priceOn(prices[h.id], dates[0])!) })),
+      ids,
+      cfg,
+    ),
+  );
+  return limits[0] > 0 ? Math.max(0, 1 - Math.min(...limits) / limits[0]) : 0;
+}
+
 export function replay(
   input: {
     holdings: readonly Holding[];

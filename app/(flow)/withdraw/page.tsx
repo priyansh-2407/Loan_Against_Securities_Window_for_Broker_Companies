@@ -37,7 +37,7 @@ import {
   validateWithdraw,
 } from "@/lib/engine";
 import { useFormatDate, useT, type Key } from "@/lib/i18n";
-import { useApp, useCollateral } from "@/lib/state/store";
+import { useApp, useCollateral, useLoanConfig } from "@/lib/state/store";
 
 type Phase = "amount" | "review" | "done";
 const MAX_DIGITS = 10; // ₹99,99,99,999: far above the ₹1 crore cap, so the cap message shows instead.
@@ -64,6 +64,7 @@ function Withdraw() {
   // The cushion is always measured against the margin-call limit.
   const limit = eligibleLimit(holdings, loan.pledgedIds);
   const callLim = callLimit(holdings, loan.pledgedIds);
+  const cfg = useLoanConfig();
   // Fixed when the flow opens, so the done screen still shows the right "before" numbers.
   const [drawnBefore] = useState(loan.drawn);
   const available = Math.max(0, Math.floor(limit - drawnBefore));
@@ -111,7 +112,7 @@ function Withdraw() {
                 amount,
                 pctOfLimit: Math.round((after / limit) * 1000) / 1000,
                 cushion: Math.round(c * 1000) / 1000,
-                band: cushionBand(c),
+                band: cushionBand(c, cfg),
                 first: drawnBefore === 0,
               });
               setPhase("done");
@@ -143,8 +144,9 @@ function AmountStep({
   const [compare, setCompare] = useState(false);
   const error = validateWithdraw(amount, available);
   const after = drawn + amount;
-  const band = cushionBand(cushion(after, callLim));
-  const safeMax = Math.min(available, safeWithdrawMax(drawn, callLim));
+  const cfg = useLoanConfig();
+  const band = cushionBand(cushion(after, callLim), cfg);
+  const safeMax = Math.min(available, safeWithdrawMax(drawn, callLim, cfg));
   const chips = quickPicks(available, safeMax);
   const showFix = amount > 0 && error === null && band !== "green" && safeMax > 0;
 
@@ -208,7 +210,7 @@ function AmountStep({
           <CushionBar used={after} limit={callLim} />
           {showFix && (
             <div className="mt-3 flex items-center justify-between gap-3 border-t border-border pt-3">
-              <p className="text-[0.875rem] text-ink-muted">{t("wd.safeFix", { amount: formatINR(safeMax) })}</p>
+              <p className="text-[0.875rem] text-ink-muted">{t("wd.safeFix", { target: formatPct(cfg.band.green), amount: formatINR(safeMax) })}</p>
               <button
                 type="button"
                 onClick={() => setAmount(safeMax)}
@@ -275,7 +277,7 @@ function ReviewStep({
   const ends = termEnd(start, clock);
   const after = drawn + amount;
   const c = cushion(after, callLim);
-  const band = cushionBand(c);
+  const band = cushionBand(c, useLoanConfig());
   const rows: [string, string][] = [
     [t("wdr.to"), `${DEMO_BANK.name} ${DEMO_BANK.masked}`],
     [t("wdr.rate"), t("wdr.rateValue", { rate: formatPct(CONFIG.annualRate, 1) })],

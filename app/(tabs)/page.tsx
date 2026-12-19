@@ -216,13 +216,14 @@ function NextStep() {
   }
 
   if (tier !== "none") {
-    const red = inCall || cushionBand(c) === "red";
+    const red = inCall || cushionBand(c, cfg) === "red";
     const key = tier === "margin_call" ? "call" : tier;
     const vars = {
       pct: formatPct(Math.max(0, c)),
       call: formatINR(callLim),
       drawn: formatINR(drawn),
-      repay: formatINR(Math.min(drawn, repayToSafe(drawn, callLim))),
+      repay: formatINR(Math.min(drawn, repayToSafe(drawn, callLim, cfg.band.green))),
+      target: formatPct(cfg.band.green),
       limit: formatINR(Math.floor(loanLimit)),
       shortfall: formatINR(shortfall),
     };
@@ -242,7 +243,7 @@ function NextStep() {
     );
   }
   // "On track" only when the cushion itself reads safe, so the label never contradicts the bar.
-  const safe = cushionBand(c) === "green";
+  const safe = cushionBand(c, cfg) === "green";
   return (
     <Card
       Icon={safe ? ShieldCheck : TriangleAlert}

@@ -16,9 +16,9 @@ import { RepaySheet, SaleSheet } from "@/components/las/LoanSheets";
 import { FreshFlow } from "@/components/las/FreshFlow";
 import { Hydrated } from "@/components/las/Providers";
 import { CONFIG } from "@/config/defaults";
-import { cureDaysLeft, cureDeadline, formatINR, marginCallPlan } from "@/lib/engine";
+import { cureDaysLeft, cureDeadline, formatINR, formatPct, marginCallPlan } from "@/lib/engine";
 import { useFormatDate, useT } from "@/lib/i18n";
-import { useApp } from "@/lib/state/store";
+import { useApp, useLoanConfig } from "@/lib/state/store";
 
 export default function MarginCallPage() {
   return (
@@ -46,7 +46,8 @@ function MarginCall() {
   // Older saved states may be in a call without a start date yet.
   useEffect(() => syncMarginCall(), [syncMarginCall]);
 
-  const plan = marginCallPlan(holdings, loan.pledgedUnits, loan.sellOrder, loan.drawn, loan.marginCallStart !== null);
+  const cfg = useLoanConfig();
+  const plan = marginCallPlan(holdings, loan.pledgedUnits, loan.sellOrder, loan.drawn, loan.marginCallStart !== null, cfg);
 
   if (!plan.inCall) {
     return (
@@ -103,7 +104,7 @@ function MarginCall() {
         <h2 className="mt-1 text-[1.0625rem] font-semibold">{t("mc.options")}</h2>
 
         <Option icon={<ArrowDownLeft aria-hidden size={20} />} title={t("mc.repay.title")} tone="primary">
-          <p>{t("mc.repay.body", { min: formatINR(plan.shortfall), safe: formatINR(plan.repaySafe) })}</p>
+          <p>{t("mc.repay.body", { min: formatINR(plan.shortfall), safe: formatINR(plan.repaySafe), target: formatPct(cfg.band.green) })}</p>
           <Button
             size="md"
             className="mt-3"

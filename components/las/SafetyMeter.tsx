@@ -1,14 +1,14 @@
 "use client";
 /**
  * The safety dial: one reading of how safe the loan is today. The arc fills with the cushion,
- * with marks where "at risk" ends (10%) and "safe" begins (25%). Trying out falls is a separate
+ * with marks where "risky" ends (15%) and "safe" begins (40%). Trying out falls is a separate
  * job, done in the what-if card, so this is deliberately not a control.
  * Research: 73% wanted a safety meter.
  */
 import { OctagonAlert, ShieldCheck, TriangleAlert } from "lucide-react";
-import { CONFIG } from "@/config/defaults";
 import { cushion, cushionBand, formatPct, type Band } from "@/lib/engine";
 import { useT, type Key } from "@/lib/i18n";
+import { useLoanConfig } from "@/lib/state/store";
 
 const R = 82;
 const C = 100;
@@ -24,7 +24,8 @@ export function SafetyMeter({ drawn, callLim, inCall }: { drawn: number; callLim
   const owes = drawn > 0;
   const c = owes ? cushion(drawn, callLim) : 1;
   const shown = Math.min(1, Math.max(0, c));
-  const band = cushionBand(c);
+  const cfg = useLoanConfig();
+  const band = cushionBand(c, cfg);
   const pct = formatPct(shown);
   const { pill, stroke, Icon } = TONE[inCall ? "red" : band];
   const arc = `M ${C - R} ${C} A ${R} ${R} 0 0 1 ${C + R} ${C}`;
@@ -47,7 +48,7 @@ export function SafetyMeter({ drawn, callLim, inCall }: { drawn: number; callLim
           {shown > 0.005 && (
             <path d={arc} pathLength={1} fill="none" stroke={stroke} strokeWidth="15" strokeLinecap="round" strokeDasharray={`${shown} 2`} />
           )}
-          {[CONFIG.band.amber, CONFIG.band.green].map((p) => (
+          {[cfg.band.amber, cfg.band.green].map((p) => (
             <line key={p} x1="9" y1={C} x2="27" y2={C} stroke="var(--hero)" strokeWidth="2.5" transform={`rotate(${p * 180} ${C} ${C})`} />
           ))}
         </svg>

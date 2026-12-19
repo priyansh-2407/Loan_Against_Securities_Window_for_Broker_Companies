@@ -46,8 +46,9 @@ The demo portfolio run through real daily prices, 1 January to 30 April 2020, wi
 | 100% | 27 Feb 2020 (first on 3 Feb, then off again) | 16 Mar 2020 | **18 days** |
 
 - **How much you borrow matters most.** At 70% of the limit or less, there was no margin call.
-- **The warning gave time to act, but not much.** At 90%, one repayment of ₹33,447 on warning day would have avoided the margin call.
-- **At the full limit, a warning isn't enough by itself,** which is why the safety cushion appears before the money is withdrawn.
+- **The warning gave time to act, but not much.** At 90%, repaying ₹68,193 on warning day (back to a safe 40% cushion) would have avoided the margin call.
+- **It set our safety colours.** This mix needed a 33% cushion to survive, the index fund alone 38%, Reliance alone 41%. So green starts at 40% (higher if your mix fell further), amber is 15–40% and red is below 15%. Our earlier "safe" line of 25% did not survive this crash.
+- **At the full limit, the first warning called for a ₹68,676 repayment,** which is why the cushion, and whether the loan would have survived 2020, appear before the money is withdrawn.
 
 Limits: one crash, one sample portfolio, end-of-day prices. The findings are pinned by tests in `lib/data/crash.test.ts`. Refresh the prices with `npm run prices` (mfapi.in and Yahoo Finance).
 

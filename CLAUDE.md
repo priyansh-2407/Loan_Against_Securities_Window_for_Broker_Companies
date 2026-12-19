@@ -91,7 +91,7 @@ This is a **prototype with a simulated lender**. No real money, no real lending,
 - **Mock OTP** confirmation (demo OTP shown on screen, e.g. 123456). Success screen with the sanctioned limit.
 
 ### F4. Withdraw with safety cushion
-- Amount input with a **live safety cushion bar** as the user types: green (≥ 25% cushion), amber (10–25%), red (< 10%), with plain copy: "Markets can fall 18% before you'd need to act."
+- Amount input with a **live safety cushion bar** as the user types: green (≥ 40% cushion, or higher if the pledged mix fell further in the 2020 replay), amber (15–40%), red (< 15%), with plain copy: "Markets can fall 18% before you'd need to act." Also says whether the loan would have survived the 2020 crash, worked out from the pledged holdings (`crashFall`); nothing is claimed for holdings without 2020 prices.
 - Quick-pick chips (e.g. ₹50k, ₹1L, ₹2L) that never default to the full limit.
 - **Redeem vs borrow comparison** for the same amount and an expected duration: exit load + tax on redeeming + lost growth, versus total interest on borrowing. A clear, conditional verdict ("Borrowing costs less if you repay within ~14 months"). Never present it as advice.
 - Show rate, processing fee and interest-only-on-what-you-use before confirming. Money "credited" to a masked bank account.
@@ -99,7 +99,7 @@ This is a **prototype with a simulated lender**. No real money, no real lending,
 ### F5. Loan health dashboard
 - **Health gauge** showing the cushion %, with the same colours as F4.
 - **"What if markets fall X%?" sliders** (0–60%): a drop-down card with one slider for all holdings, and fold-out groups (mutual funds, shares, ETFs, REITs/InvITs) holding **one slider per pledged holding**, so different falls can be set together and add up (single stocks can fall more than funds). Shows new cushion, LTV and shortfall in ₹ if any. The health gauge is a reading only, not draggable.
-- **Tiered alerts:** amber when cushion < 15%, red when < 5%, each with one-tap fixes: pledge more, repay part, or see what would be sold.
+- **Tiered alerts:** red when cushion < 15% (the same line as the red band); borrowers can ask for an earlier amber warning at 20% or 25% in Settings. Each with one-tap fixes: pledge more, repay part, or see what would be sold.
 - Drawn amount, available limit, interest accrued, next interest debit date, transaction history.
 
 ### F6. Margin call flow
@@ -138,9 +138,9 @@ Put all of these in one domain module (e.g. `lib/engine/`), with unit tests and 
 - **Margin-call limit** = Σ value × margin-call LTV of pledged holdings (not capped: it measures collateral, not lending).
 - **Cushion (buffer)** = 1 − drawn ÷ margin-call limit. With a uniform fall, the market can fall by the cushion before a margin call. Drawing the full eligible limit on equity funds (50% → 60%) leaves a 16.7% cushion.
 - **Pledges are counted in units**, not whole holdings: only pledged units back the loan (`collateral()`). Units bought later stay free until pledged through "Pledge more", and a forced sale never touches them.
-- **Margin call** starts when drawn > margin-call limit, and **ends only when drawn ≤ the lending limit** (today's value × lending LTV, the "drawing power" lenders use). **Shortfall** = drawn − lending limit (the minimum to cure). Curing only to the trigger would leave the loan one small fall from another call. The app also shows the amount that restores a safe 25% cushion, as the recommended fix.
+- **Margin call** starts when drawn > margin-call limit, and **ends only when drawn ≤ the lending limit** (today's value × lending LTV, the "drawing power" lenders use). **Shortfall** = drawn − lending limit (the minimum to cure). Curing only to the trigger would leave the loan one small fall from another call. The app also shows the amount that restores a safe (green) cushion, as the recommended fix.
 - **Stress test:** apply a % fall to all holdings or to one holding; recompute eligible limit, margin-call limit, cushion and shortfall.
-- **Alert tiers:** amber when cushion < 15%, red when cushion < 5%, margin call when cushion < 0.
+- **One set of bands everywhere** (withdraw, dashboard, alerts, analytics): green ≥ 40% or the mix's own 2020 fall if higher, amber 15–40%, red < 15%. Alerts fire from red; always alerting through amber would warn people from day one. Margin call when cushion < 0.
 - **Cure window:** 7 days from the margin call. After it, sell pledged holdings **in the user's sell order**, only as many units as needed to clear the shortfall. Selling x units at price p repays x·p and removes x·p·(lending LTV) of lending limit, so x = shortfall ÷ (p × (1 − lending LTV)). Include it in tests.
 - **Interest:** simple daily accrual on the drawn amount = drawn × annual rate ÷ 365; debited monthly. Interest only on what is drawn, not on the limit.
 - **Distribution credit:** payouts add to credit; each monthly debit uses credit first, then bank; leftover refunded on closure.
@@ -157,7 +157,7 @@ Put all of these in one domain module (e.g. `lib/engine/`), with unit tests and 
 | Interest rate | 10.5% p.a. | Demo assumption |
 | Loan term | 12 months from approval, interest only; the amount borrowed is due at the end unless renewed (the demo lender renews automatically, no fee) | Demo assumption; 12 months is common |
 | Processing fee | ₹999 one-time | Demo assumption |
-| Amber / red alert | cushion < 15% / < 5% | Product choice |
+| Safety bands | green ≥ 40%, amber 15–40%, red < 15% (alerts start here) | Calibrated on our 2020 replay; one crash, not a guarantee |
 | Cure window | 7 days | Common lender practice; check KFS in real life |
 | Equity MF exit load | 1% within 1 year | Typical; per fund |
 | Capital gains tax | Make rates configurable; show "estimate" | Do not hard-code as advice |

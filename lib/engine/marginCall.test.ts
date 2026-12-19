@@ -17,7 +17,7 @@ describe("marginCallPlan: ₹70,000 owed, trigger ₹60,000, lending limit ₹50
     expect(p.limit).toBe(50000);
     expect(p.shortfall).toBe(20000);
   });
-  it("₹25,000 restores a 25% cushion (₹70,000 − 75% × ₹60,000)", () => expect(p.repaySafe).toBe(25000));
+  it("₹34,000 restores a 40% cushion (₹70,000 − 60% × ₹60,000)", () => expect(p.repaySafe).toBe(34000));
   it("repaying the shortfall really ends the call", () =>
     expect(marginCallPlan([eq, liq], all, ["eq"], 70000 - p.shortfall, true).inCall).toBe(false));
   it("repaying only ₹10,001 (just under the trigger) does not", () =>

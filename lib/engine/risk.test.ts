@@ -19,23 +19,21 @@ describe("cushion = 1 − drawn ÷ limit", () => {
   it("₹1.2L drawn on ₹1L → −20%", () => expect(cushion(120000, 100000)).toBeCloseTo(-0.2));
 });
 
-describe("cushionBand (withdraw screen): green ≥25%, amber 10–25%, red <10%", () => {
+describe("cushionBand (withdraw screen): green ≥40%, amber 15–40%, red <15%", () => {
   it.each([
     [0.5, "green"],
-    [0.25, "green"],
-    [0.2499, "amber"],
-    [0.1, "amber"],
-    [0.0999, "red"],
+    [0.4, "green"],
+    [0.3999, "amber"],
+    [0.15, "amber"],
+    [0.1499, "red"],
     [-0.1, "red"],
   ] as const)("%d → %s", (c, band) => expect(cushionBand(c)).toBe(band));
 });
 
-describe("alertTier (dashboard): amber <15%, red <5%, margin call <0", () => {
+describe("alertTier (default): red alert below 15%, the same line as the red band; margin call <0", () => {
   it.each([
     [0.15, "none"],
-    [0.1499, "amber"],
-    [0.05, "amber"],
-    [0.0499, "red"],
+    [0.1499, "red"],
     [0, "red"],
     [-0.01, "margin_call"],
   ] as const)("%d → %s", (c, tier) => expect(alertTier(c)).toBe(tier));

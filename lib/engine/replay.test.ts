@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CONFIG } from "@/config/defaults";
 import { mk } from "./fixtures";
-import { priceOn, replay } from "./replay";
+import { priceOn, replay, worstFall } from "./replay";
 
 // ₹2,00,000 fund: lends 50% = ₹1,00,000, margin call at 60% of value.
 const fund = mk("f", "equity_mf", 1000, 200);
@@ -16,6 +16,16 @@ describe("priceOn", () => {
     expect(priceOn(prices.f, "2020-03-02")).toBe(80);
     expect(priceOn(prices.f, "2020-03-08")).toBe(72);
     expect(priceOn(prices.f, "2020-02-01")).toBeNull();
+  });
+});
+
+describe("worstFall: the cushion a loan needed on day one", () => {
+  it("₹200 fund falling 25% at worst → limit ₹1,20,000 to ₹90,000 → 25%", () =>
+    expect(worstFall([fund], prices, dates)).toBeCloseTo(0.25));
+  it("a loan with exactly that cushion survives; one rupee more doesn't", () => {
+    const safe = 120000 * (1 - worstFall([fund], prices, dates));
+    const worstLimit = Math.min(...run(1).days.map((d) => d.value * d.callLtv));
+    expect(safe).toBeCloseTo(worstLimit);
   });
 });
 
@@ -36,11 +46,11 @@ describe("crash replay", () => {
     expect(r.worst.ltv).toBeCloseTo(100000 / 150000);
   });
 
-  it("acting on the warning: repay ₹14,500 at −5%, which avoids the margin call until −25%", () => {
-    // Warning day limit ₹1,14,000 → safe loan = 75% = ₹85,500 → repay ₹14,500.
-    // Later limits are ₹1,08,000, ₹96,000 and ₹90,000, all above ₹85,500.
+  it("acting on the warning: repay ₹31,600 at −5%, which avoids the margin call", () => {
+    // Warning day limit ₹1,14,000 → safe loan = 60% = ₹68,400 → repay ₹31,600.
+    // Later limits are ₹1,08,000, ₹96,000 and ₹90,000, all above ₹68,400.
     const { ifActed } = run(1);
-    expect(ifActed!.repay).toBeCloseTo(14500, 0);
+    expect(ifActed!.repay).toBeCloseTo(31600, 0);
     expect(ifActed!.callDate).toBeNull();
   });
 

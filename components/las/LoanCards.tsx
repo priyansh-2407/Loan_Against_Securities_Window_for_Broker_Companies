@@ -75,13 +75,14 @@ export function AlertCard({
   children: React.ReactNode;
 }) {
   const t = useT();
+  const cfg = useLoanConfig();
   if (tier === "none") return null;
   const c = cushion(drawn, callLim);
   const pct = formatPct(Math.max(0, c));
   const isCall = tier === "margin_call";
   // Colour follows the same cushion band as the gauge (the copy follows the alert tier),
-  // so a 7% cushion never shows an amber alert above a red gauge.
-  const amber = !isCall && cushionBand(c) !== "red";
+  // so the alert and the gauge always match.
+  const amber = !isCall && cushionBand(c, cfg) !== "red";
   const Icon = amber ? TriangleAlert : OctagonAlert;
   const tone = amber ? "border-watch/30 bg-watch-tint" : "border-risk/30 bg-risk-tint";
   const ink = amber ? "text-watch" : "text-risk";
@@ -89,6 +90,7 @@ export function AlertCard({
     pct,
     call: formatINR(callLim),
     repay: formatINR(repay),
+    target: formatPct(cfg.band.green),
     drawn: formatINR(drawn),
     limit: formatINR(Math.floor(limit)),
     shortfall: formatINR(shortfall),
@@ -146,7 +148,7 @@ export function WhatIf({ onSeeSale }: { onSeeSale: (falls: Record<string, number
   const [openGroup, setOpenGroup] = useState<Key | null>(null);
 
   const s = stress(holdings, loan.pledgedIds, loan.drawn, { falls }, cfg, loan.marginCallStart !== null);
-  const band = cushionBand(s.cushionAfter);
+  const band = cushionBand(s.cushionAfter, cfg);
   const valueAfter = pledgedValue(s.holdingsAfter, loan.pledgedIds);
   const ltvAfter = loanToValue(loan.drawn, valueAfter);
   // Margin-call line as a share of value (weighted margin-call LTV of what's pledged).
@@ -171,7 +173,7 @@ export function WhatIf({ onSeeSale }: { onSeeSale: (falls: Record<string, number
   const verdict =
     s.tierAfter === "margin_call"
       ? t("whatif.call", { amount: formatINR(s.shortfall) })
-      : t(`whatif.${s.tierAfter !== "none" ? s.tierAfter : band === "green" ? "ok" : "thin"}` as Key, { warn: formatPct(cfg.alert.amber) });
+      : t(`whatif.${s.tierAfter !== "none" ? s.tierAfter : band === "green" ? "ok" : "thin"}` as Key, { warn: formatPct(cfg.alert.amber), red: formatPct(cfg.band.amber) });
   // Box colour follows the cushion band, so the two never disagree.
   const { text, tint, Icon } = TONE[s.tierAfter === "margin_call" ? "red" : band];
 

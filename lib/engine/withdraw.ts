@@ -35,9 +35,9 @@ export function canWithdraw(available: number, cfg: Config = CONFIG): boolean {
 }
 
 /**
- * Largest withdrawal that still leaves the "safe" cushion (25% by default), measured against
+ * Largest withdrawal that still leaves the "safe" cushion (40% by default), measured against
  * the MARGIN-CALL limit. Shown only when the user has typed more than this, as the one-tap fix.
- * Example: margin-call limit ₹2,00,000, already drawn ₹50,000 → ₹2,00,000 × 75% − ₹50,000 = ₹1,00,000.
+ * Example: margin-call limit ₹2,00,000, already drawn ₹50,000 → ₹2,00,000 × 60% − ₹50,000 = ₹70,000.
  * Callers also cap it at what's available to withdraw.
  */
 export function safeWithdrawMax(drawn: number, callLimit: number, cfg: Config = CONFIG): number {

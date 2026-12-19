@@ -3,7 +3,7 @@
  *
  * A margin call starts above the margin-call limit and ends when the loan is back within the
  * LENDING limit (see marginCall in risk.ts). Three choices, each with an exact consequence:
- *  1. Repay: at least the shortfall ends the call; repaying to a 25% cushion makes it safer still.
+ *  1. Repay: at least the shortfall ends the call; repaying to the safe level (40%) makes it safer still.
  *  2. Pledge more: new holdings or extra units add value × lending LTV to the limit.
  *     It either covers the shortfall or leaves a gap we show in ₹.
  *  3. Do nothing: after the cure window the lender sells in the user's order, only
@@ -27,7 +27,7 @@ export interface MarginCallPlan {
   limit: number;
   /** Drawn − lending limit, rounded up to whole rupees (0 if not in a call). Repaying it ends the call. */
   shortfall: number;
-  /** Repayment that restores a safe 25% cushion (the recommended fix). */
+  /** Repayment that gets back to the safe level (green) (the recommended fix). */
   repaySafe: number;
   pledge: {
     /** Holdings with units still free to pledge. */

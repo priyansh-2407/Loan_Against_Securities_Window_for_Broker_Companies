@@ -48,6 +48,9 @@ export const RBI_CAP: Record<AssetKind, number> = {
   commodity_etf: 0,
 };
 
+/** Below this cushion the loan is red and we alert. */
+const RED_BELOW = 0.15;
+
 export const CONFIG = {
   ltv: LTV,
   callLtv: CALL_LTV,
@@ -65,10 +68,15 @@ export const CONFIG = {
   processingFee: 999,
   /** Smallest withdrawal (demo assumption; real lenders set their own minimum). */
   minWithdraw: 1_000,
-  /** Withdraw-screen cushion bar colours (F4). */
-  band: { green: 0.25, amber: 0.1 },
-  /** Dashboard alert tiers (F5). */
-  alert: { amber: 0.15, red: 0.05 },
+  /**
+   * Safety bands, used everywhere a cushion has a colour, label or alert. Calibrated on our own 2020
+   * crash replay: green from 40%, the level that survives it for a normal mix (the demo mix needed 33%,
+   * the index fund alone 38%). A mix that fell further needs more: see safeLevel() in lib/data/crash.ts.
+   * Amber 15–40%, red below 15%.
+   */
+  band: { green: 0.4, amber: RED_BELOW },
+  /** Alerts start where the red band does. `amber` is the borrower's own earlier level (Settings). */
+  alert: { amber: RED_BELOW as number, red: RED_BELOW },
   /** Days to fix a margin call before the lender sells. */
   cureDays: 7,
   /** Equity MF exit load: 1% if redeemed within 365 days (typical, varies per fund). */
@@ -105,8 +113,11 @@ export const CONFIG = {
   demoOtp: "123456",
 } as const;
 
-/** The early-warning level is a user setting, so it's a plain number rather than the fixed default. */
-export type Config = Omit<typeof CONFIG, "alert"> & { readonly alert: { readonly amber: number; readonly red: number } };
+/** The early-warning level is a user setting and the green level depends on the holdings, so both are plain numbers. */
+export type Config = Omit<typeof CONFIG, "alert" | "band"> & {
+  readonly alert: { readonly amber: number; readonly red: number };
+  readonly band: { readonly green: number; readonly amber: number };
+};
 
 /** Choices for "warn me below" (Settings). The default is the lowest: you can ask for earlier warnings, never later. */
 export const WARN_LEVELS = [0.15, 0.2, 0.25] as const;

@@ -43,8 +43,8 @@ function Dashboard() {
   useEffect(() => syncMarginCall(), [syncMarginCall]);
   // Alerts, cushion and fixes use the margin-call limit; "available" uses the lending limit.
   const tier = drawn > 0 ? alertTier(cushion(drawn, callLim), cfg, inCall) : "none";
-  // In a margin call the fix is the shortfall (back within the lending limit); otherwise, back to a 25% cushion.
-  const repayAmount = inCall ? shortfall : Math.min(drawn, repayToSafe(drawn, callLim));
+  // In a margin call the fix is the shortfall (back within the lending limit); otherwise, back to the safe level.
+  const repayAmount = inCall ? shortfall : Math.min(drawn, repayToSafe(drawn, callLim, cfg.band.green));
   // Counts new holdings and extra units of holdings already pledged.
   const more = pledgeMorePotential(holdings, pledgedUnits);
 

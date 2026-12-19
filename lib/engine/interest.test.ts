@@ -117,15 +117,15 @@ describe("withdraw quick picks never offer the full amount", () => {
 describe("quickPicks never lead into a warning band", () => {
   it("₹63.3L available, nothing drawn: safe max ₹47.5L → [₹5L, ₹10L, ₹25L], no ₹50L", () =>
     expect(quickPicks(63_31_465, safeWithdrawMax(0, 63_31_465))).toEqual([5_00_000, 10_00_000, 25_00_000]));
-  it("already at a 25% cushion: no safe room → no chips (the user types an amount)", () =>
+  it("already past a 40% cushion: no safe room → no chips (the user types an amount)", () =>
     expect(quickPicks(56_040, safeWithdrawMax(1_68_120, 2_24_160))).toEqual([]));
   it("demo: ₹2,24,160 available, safe max ₹1,68,120 → [₹25k, ₹50k, ₹1L]", () =>
     expect(quickPicks(2_24_160, safeWithdrawMax(0, 2_24_160))).toEqual([25_000, 50_000, 1_00_000]));
 });
 
-describe("safeWithdrawMax: the most you can take and keep a 25% cushion", () => {
-  it("nothing drawn: ₹2,00,000 limit → ₹1,50,000", () => expect(safeWithdrawMax(0, 2_00_000)).toBe(1_50_000));
-  it("₹50,000 already drawn → ₹1,00,000 more", () => expect(safeWithdrawMax(50_000, 2_00_000)).toBe(1_00_000));
+describe("safeWithdrawMax: the most you can take and keep a 40% cushion", () => {
+  it("nothing drawn: ₹2,00,000 limit → ₹1,20,000", () => expect(safeWithdrawMax(0, 2_00_000)).toBe(1_20_000));
+  it("₹50,000 already drawn → ₹70,000 more", () => expect(safeWithdrawMax(50_000, 2_00_000)).toBe(70_000));
   it("already past the safe line → 0, never negative", () => expect(safeWithdrawMax(1_80_000, 2_00_000)).toBe(0));
-  it("rounds down to whole rupees", () => expect(safeWithdrawMax(0, 1_001)).toBe(750));
+  it("rounds down to whole rupees", () => expect(safeWithdrawMax(0, 1_001)).toBe(600));
 });
