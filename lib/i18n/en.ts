@@ -247,8 +247,6 @@ export const en = {
   "wdr.title": "Check before you withdraw",
   "wdr.get": "You'll get",
   "wdr.to": "Paid to",
-  "wdr.rate": "Interest",
-  "wdr.rateValue": "{rate} a year, about {amount} a month",
   "wdr.fee": "Processing fee",
   "wdr.feeValue": "{fee} once, paid from your bank",
   "wdr.feePaid": "Already paid",
@@ -509,6 +507,23 @@ export const en = {
   "whatif.closed": "If prices fall {pct}: {result}",
   "whatif.mixed": "−{pct} overall",
   "whatif.numbers": "Limit {limit} (was {was}). Loan to value {ltv}, margin call above {max}.",
+
+  // Loan term and interest-only payment
+  "wdr.rate": "Interest rate",
+  "wdr.rateValue": "{rate} a year, worked out daily",
+  "wdr.monthly": "You pay monthly",
+  "wdr.about": "About {amount}",
+  "wdr.owe": "You'll still owe",
+  "wdr.only": "The monthly payment is interest only. What you owe goes down only when you repay it.",
+  "wdr.term": "Loan term",
+  "wdr.termValue": "{n} months, ends {date}. Then renew or repay in full.",
+  "pledge.review.termValue": "{n} months, then renew or repay in full",
+  "int.only": "This covers interest only. You still owe {amount} until you repay it.",
+  "time.renewal": "Loan term ends: renew, or repay what you owe ({amount} today)",
+  "hiw.monthly": "Monthly payment",
+  "hiw.monthlyValue": "Interest only, on the 1st of each month. It doesn't reduce what you owe. Repay any part, any time, at no charge.",
+  "hiw.term": "Loan term",
+  "hiw.termValue": "{n} months from the day your limit is approved. At the end you renew, or repay everything you owe. In this demo the loan renews by itself at no charge. A real lender reviews it, may charge a fee, and can ask for full repayment.",
 };
 
 export type Key = keyof typeof en;

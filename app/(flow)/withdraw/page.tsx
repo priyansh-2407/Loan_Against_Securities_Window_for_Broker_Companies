@@ -32,9 +32,11 @@ import {
   monthlyInterest,
   quickPicks,
   safeWithdrawMax,
+  termEnd,
+  termStart,
   validateWithdraw,
 } from "@/lib/engine";
-import { useT, type Key } from "@/lib/i18n";
+import { useFormatDate, useT, type Key } from "@/lib/i18n";
 import { useApp } from "@/lib/state/store";
 
 type Phase = "amount" | "review" | "done";
@@ -267,18 +269,20 @@ function ReviewStep({
   onConfirm: () => void;
 }) {
   const t = useT();
+  const fmt = useFormatDate();
+  const clock = useApp((s) => s.clock);
+  const start = useApp((s) => termStart(s.loan.ledger)) ?? clock;
+  const ends = termEnd(start, clock);
   const after = drawn + amount;
   const c = cushion(after, callLim);
   const band = cushionBand(c);
   const rows: [string, string][] = [
     [t("wdr.to"), `${DEMO_BANK.name} ${DEMO_BANK.masked}`],
-    [
-      t("wdr.rate"),
-      t("wdr.rateValue", { rate: formatPct(CONFIG.annualRate, 1), amount: formatINR(monthlyInterest(after)) }),
-    ],
+    [t("wdr.rate"), t("wdr.rateValue", { rate: formatPct(CONFIG.annualRate, 1) })],
     [t("wdr.fee"), feePaid ? t("wdr.feePaid") : t("wdr.feeValue", { fee: formatINR(CONFIG.processingFee) })],
     [t("wdr.after"), `${formatPct(Math.max(0, c))} · ${t(`wd.band.${band}` as Key)}`],
     [t("wdr.repay"), t("wdr.repayValue")],
+    [t("wdr.term"), t("wdr.termValue", { n: CONFIG.termMonths, date: fmt(ends) })],
   ];
 
   return (
@@ -288,6 +292,20 @@ function ReviewStep({
         <section className="rounded-2xl border border-border bg-card p-5 text-center">
           <p className="text-[0.9375rem] text-ink-muted">{t("wdr.get")}</p>
           <p className="tabular text-[2.25rem] font-semibold leading-tight tracking-tight">{formatINR(amount)}</p>
+        </section>
+        {/* The one thing first-time borrowers miss: the monthly payment never reduces the loan. */}
+        <section className="rounded-2xl bg-hero p-4 text-hero-ink">
+          <dl className="tabular grid grid-cols-2 gap-4">
+            <div>
+              <dt className="text-[0.875rem] text-hero-muted">{t("wdr.monthly")}</dt>
+              <dd className="text-[1.25rem] font-semibold">{t("wdr.about", { amount: formatINR(monthlyInterest(after)) })}</dd>
+            </div>
+            <div>
+              <dt className="text-[0.875rem] text-hero-muted">{t("wdr.owe")}</dt>
+              <dd className="text-[1.25rem] font-semibold">{formatINR(after)}</dd>
+            </div>
+          </dl>
+          <p className="mt-2 text-pretty text-[0.875rem] leading-snug">{t("wdr.only")}</p>
         </section>
         <dl className="divide-y divide-border rounded-2xl border border-border bg-card">
           {rows.map(([k, v]) => (

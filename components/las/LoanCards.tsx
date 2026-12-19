@@ -360,6 +360,9 @@ export function InterestCard() {
           </div>
         ))}
       </dl>
+      {loan.drawn > 0 && (
+        <p className="tabular border-t border-border px-4 py-3 text-[0.875rem] text-ink-muted">{t("int.only", { amount: formatINR(loan.drawn) })}</p>
+      )}
     </section>
   );
 }

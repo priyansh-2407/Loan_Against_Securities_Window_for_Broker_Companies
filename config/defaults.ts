@@ -56,6 +56,11 @@ export const CONFIG = {
   maxLimit: 1_00_00_000,
   /** Annual interest rate, simple daily accrual. */
   annualRate: 0.105,
+  /**
+   * Loan term in months, from the day the limit is approved (demo assumption; 12 is common).
+   * Interest is paid monthly; the amount borrowed is due at the end of the term unless renewed.
+   */
+  termMonths: 12,
   /** One-time processing fee in ₹. */
   processingFee: 999,
   /** Smallest withdrawal (demo assumption; real lenders set their own minimum). */

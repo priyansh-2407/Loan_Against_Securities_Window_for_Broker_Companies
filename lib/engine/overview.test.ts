@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { mk } from "./fixtures";
 import { allocation, holdingGain, portfolioGain } from "./portfolio";
-import { upcomingEvents } from "./timeline";
+import { termEnd, termStart, upcomingEvents } from "./timeline";
 
 const a = mk("a", "equity_mf", 100, 100, { avgCost: 80 }); // ₹10,000 now, ₹8,000 paid
 const b = mk("b", "share", 10, 300, { avgCost: 400 }); // ₹3,000 now, ₹4,000 paid
@@ -42,4 +42,27 @@ describe("upcomingEvents", () => {
       date: "2027-01-16",
     }));
   it("nothing owed → nothing upcoming", () => expect(upcomingEvents({ ...base, drawn: 0 }, "2027-01-10")).toEqual([]));
+});
+
+describe("12-month term", () => {
+  it("approved 19 Dec 2026 → ends 19 Dec 2027", () => {
+    expect(termEnd("2026-12-19", "2026-12-19")).toBe("2027-12-19");
+    expect(termEnd("2026-12-19", "2027-12-18")).toBe("2027-12-19");
+  });
+  it("on the end date it renews for another 12 months", () =>
+    expect(termEnd("2026-12-19", "2027-12-19")).toBe("2028-12-19"));
+  it("a 29 Feb start comes back to 29 Feb in the next leap year", () => {
+    expect(termEnd("2028-02-29", "2028-03-01")).toBe("2029-02-28");
+    expect(termEnd("2028-02-29", "2031-03-01")).toBe("2032-02-29");
+  });
+  it("starts at the first pledge; pledging more doesn't restart it", () => {
+    const ledger = [
+      { date: "2026-12-19", type: "pledge", amount: 100000 },
+      { date: "2027-03-01", type: "pledge", amount: 150000 },
+    ];
+    expect(termStart(ledger)).toBe("2026-12-19");
+    const s = { holdings: [], pledgedIds: [], drawn: 50000, ledger, marginCallStart: null, lastDebitDate: null };
+    expect(upcomingEvents(s, "2027-03-02").at(-1)).toEqual({ type: "renewal", date: "2027-12-19", amount: 50000 });
+    expect(termStart([])).toBeNull();
+  });
 });

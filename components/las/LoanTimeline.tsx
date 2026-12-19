@@ -1,11 +1,11 @@
 "use client";
 /** "What happens next": today, then each date that matters with its ₹, soonest first. */
-import { CalendarClock, Coins, MapPin, Percent } from "lucide-react";
+import { CalendarClock, CalendarSync, Coins, MapPin, Percent } from "lucide-react";
 import { daysBetween, formatINR, upcomingEvents } from "@/lib/engine";
 import { useFormatDate, useT } from "@/lib/i18n";
 import { useApp } from "@/lib/state/store";
 
-const ICON = { deadline: CalendarClock, interest: Percent, payout: Coins } as const;
+const ICON = { deadline: CalendarClock, interest: Percent, payout: Coins, renewal: CalendarSync } as const;
 
 export function LoanTimeline() {
   const t = useT();
@@ -28,7 +28,9 @@ export function LoanTimeline() {
       title:
         e.type === "deadline"
           ? t("time.deadline")
-          : e.type === "interest"
+          : e.type === "renewal"
+            ? t("time.renewal", { amount: formatINR(e.amount) })
+            : e.type === "interest"
             ? t("time.interest", { amount: formatINR(e.amount) })
             : t(loan.payoutMode === "off" ? "time.payoutBank" : "time.payoutCredit", { amount: formatINR(e.amount) }),
       sub: `${fmt(e.date)} · ${when(e.date)}`,

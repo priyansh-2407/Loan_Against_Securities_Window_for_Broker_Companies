@@ -354,6 +354,7 @@ function ReviewStep({
     ],
     [t("pledge.review.today"), formatINR(0)],
     [t("pledge.review.rate"), t("pledge.review.rateValue", { rate: formatPct(CONFIG.annualRate, 1) })],
+    [t("wdr.term"), t("pledge.review.termValue", { n: CONFIG.termMonths })],
     [t("pledge.review.fee"), t("pledge.review.feeValue", { fee: formatINR(CONFIG.processingFee) })],
     [t("pledge.review.call"), t("pledge.review.callValue", { amount: formatINR(callLimit(holdings, selected)) })],
     [t("pledge.review.cure"), t("pledge.review.cureValue")],

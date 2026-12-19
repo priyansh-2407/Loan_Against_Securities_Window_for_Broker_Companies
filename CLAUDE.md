@@ -152,6 +152,7 @@ Put all of these in one domain module (e.g. `lib/engine/`), with unit tests and 
 | LTV, listed shares (Group-1 only) | Lend 50% · margin call **62.5%** | RBI cap 60% (banks), 50% (NBFCs). **The 62.5% trigger is a deliberate demo assumption above RBI's cap; label it in the UI.** |
 | LTV, REITs / InvITs | Lend 50% · margin call 60% | RBI cap 75% (banks) |
 | Interest rate | 10.5% p.a. | Demo assumption |
+| Loan term | 12 months from approval, interest only; the amount borrowed is due at the end unless renewed (the demo lender renews automatically, no fee) | Demo assumption; 12 months is common |
 | Processing fee | ₹999 one-time | Demo assumption |
 | Amber / red alert | cushion < 15% / < 5% | Product choice |
 | Cure window | 7 days | Common lender practice; check KFS in real life |

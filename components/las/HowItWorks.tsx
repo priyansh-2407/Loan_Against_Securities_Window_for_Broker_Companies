@@ -15,6 +15,8 @@ export function HowItWorksSheet({ open, onOpenChange }: { open: boolean; onOpenC
   const t = useT();
   const rows: [Key, string][] = [
     ["hiw.rate", t("hiw.rateValue", { rate: formatPct(CONFIG.annualRate, 1) })],
+    ["hiw.monthly", t("hiw.monthlyValue")],
+    ["hiw.term", t("hiw.termValue", { n: CONFIG.termMonths })],
     ["hiw.fee", t("hiw.feeValue", { fee: formatINR(CONFIG.processingFee) })],
     ["hiw.cushion", t("hiw.cushionValue")],
     ["hiw.alerts", t("hiw.alertsValue", { amber: formatPct(CONFIG.alert.amber), red: formatPct(CONFIG.alert.red) })],
