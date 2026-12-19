@@ -4,7 +4,7 @@
  * Research: two respondents said trust comes from "not hiding any numbers".
  */
 import { CONFIG } from "@/config/defaults";
-import { formatINR, formatPct, type AssetKind } from "@/lib/engine";
+import { fallAtFullLimit, formatINR, formatPct, type AssetKind } from "@/lib/engine";
 import { useT, type Key } from "@/lib/i18n";
 import { Button } from "./Button";
 import { Sheet } from "./Sheet";
@@ -35,6 +35,7 @@ export function HowItWorksSheet({ open, onOpenChange }: { open: boolean; onOpenC
                 ? t("hiw.lendLine", {
                     lend: formatPct(CONFIG.ltv[k]),
                     call: formatPct(CONFIG.callLtv[k], CONFIG.callLtv[k] * 100 % 1 ? 1 : 0),
+                    fall: formatPct(fallAtFullLimit(k)),
                     cap: formatPct(CONFIG.rbiCap[k]),
                   })
                 : t("elig.notEligible")}

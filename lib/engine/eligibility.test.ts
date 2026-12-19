@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { callLimit, callLtvFor, eligibleAmount, eligibleLimit, holdingValue, isEligible, ltvFor } from "./eligibility";
+import { callLimit, callLtvFor, fallAtFullLimit, eligibleAmount, eligibleLimit, holdingValue, isEligible, ltvFor } from "./eligibility";
 import { mk } from "./fixtures";
 
 describe("LTV by asset class (config/defaults.ts)", () => {
@@ -84,4 +84,9 @@ describe("callLimit: Σ value × margin-call LTV of pledged holdings", () => {
     expect(callLimit([big], ["big"])).toBe(18000000);
     expect(eligibleLimit([big], ["big"])).toBe(10000000);
   });
+});
+
+describe("fallAtFullLimit: how far it can fall if you borrow all it allows", () => {
+  it.each([["equity_mf", 1 / 6], ["share", 0.2], ["reit", 1 / 6], ["liquid_mf", 1 - 80 / 85], ["fno", 0]] as const)("%s → %d", (kind, fall) =>
+    expect(fallAtFullLimit(kind)).toBeCloseTo(fall));
 });

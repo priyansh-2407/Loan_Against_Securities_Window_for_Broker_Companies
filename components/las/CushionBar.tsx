@@ -8,7 +8,7 @@
  */
 import { OctagonAlert, ShieldCheck, TriangleAlert } from "lucide-react";
 import { useEffect, useRef } from "react";
-import { cushion, cushionBand, formatINRShort, formatPct, type Band } from "@/lib/engine";
+import { cushion, cushionBand, formatPct, type Band } from "@/lib/engine";
 import { useT, type Key } from "@/lib/i18n";
 import { useCrashFall, useLoanConfig } from "@/lib/state/store";
 
@@ -67,7 +67,7 @@ export function CushionBar({ used, limit, compact = false }: { used: number; lim
       </div>
       <div className="tabular mt-1.5 flex justify-between text-[0.8125rem] text-ink-muted">
         <span>₹0</span>
-        <span>{t("wd.scale.limit", { amount: formatINRShort(limit) })}</span>
+        <span>{t("wd.scale.limit")}</span>
       </div>
       {!compact && (
         <p aria-live="polite" className="mt-2 text-[0.9375rem] leading-snug">

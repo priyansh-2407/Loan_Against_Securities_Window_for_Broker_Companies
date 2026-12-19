@@ -15,7 +15,16 @@ import { HowItWorksSheet } from "@/components/las/HowItWorks";
 import { Hydrated } from "@/components/las/Providers";
 import { Sheet } from "@/components/las/Sheet";
 import type { DemoHolding } from "@/lib/data/portfolio";
-import { callLtvFor, eligibleAmount, eligibleLimit, formatINR, holdingValue, isEligible, ltvFor } from "@/lib/engine";
+import {
+  eligibleAmount,
+  eligibleLimit,
+  formatINR,
+  holdingValue,
+  isEligible,
+  ltvFor,
+  formatPct,
+  fallAtFullLimit,
+} from "@/lib/engine";
 import { useT, type Key } from "@/lib/i18n";
 import { useApp } from "@/lib/state/store";
 
@@ -137,7 +146,7 @@ function HoldingCard({ h, onEdit }: { h: DemoHolding; onEdit: () => void }) {
               {t("elig.ltv")} {Math.round(ltvFor(h.kind) * 100)}%
             </span>{" "}
             · {t("elig.ltvPer100", { n: Math.round(ltvFor(h.kind) * 100) })} ·{" "}
-            {t("elig.callAt", { n: Math.round(callLtvFor(h.kind) * 1000) / 10 })}
+            {t("elig.callAt", { pct: formatPct(fallAtFullLimit(h.kind)) })}
           </p>
         </div>
       ) : (

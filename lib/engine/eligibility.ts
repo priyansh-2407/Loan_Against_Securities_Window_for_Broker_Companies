@@ -21,6 +21,14 @@ export function callLtvFor(kind: AssetKind, cfg: Config = CONFIG): number {
   return cfg.callLtv[kind];
 }
 
+/**
+ * How far a holding can fall before a margin call, if you borrow everything it allows.
+ * Equity fund: lend ₹50, margin call at ₹60 per ₹100 → 1 − 50 ÷ 60 = 16.7%.
+ */
+export function fallAtFullLimit(kind: AssetKind, cfg: Config = CONFIG): number {
+  return cfg.callLtv[kind] > 0 ? 1 - cfg.ltv[kind] / cfg.callLtv[kind] : 0;
+}
+
 /** F&O and commodity ETFs have LTV 0: never eligible, never lent against. */
 export function isEligible(h: Holding, cfg: Config = CONFIG): boolean {
   return ltvFor(h.kind, cfg) > 0 && h.units > 0 && h.price > 0;

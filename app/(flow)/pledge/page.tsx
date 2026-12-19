@@ -31,7 +31,7 @@ import {
   isEligible,
   pledgedValue,
   suggestReserve,
-
+  cushion,
 } from "@/lib/engine";
 import type { DemoHolding } from "@/lib/data/portfolio";
 import { useT } from "@/lib/i18n";
@@ -509,7 +509,7 @@ function ReviewStep({
     [t("wdr.term"), t("pledge.review.termValue", { n: CONFIG.termMonths })],
     // Charged once with the first withdrawal, so it's not shown again when adding to a pledge.
     ...(adding && feePaid ? [] : [[t("pledge.review.fee"), t("pledge.review.feeValue", { fee: formatINR(CONFIG.processingFee) })] as [string, string]]),
-    [t("pledge.review.call"), t("pledge.review.callValue", { amount: formatINR(callLimit(holdings, selected)) })],
+    [t("pledge.review.call"), t("pledge.review.callValue", { pct: formatPct(cushion(eligibleLimit(holdings, selected), callLimit(holdings, selected))) })],
     [t("pledge.review.cure"), t("pledge.review.cureValue")],
     [t("pledge.review.lender"), t("pledge.review.lenderValue")],
   ];

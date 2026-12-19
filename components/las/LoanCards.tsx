@@ -89,7 +89,7 @@ export function AlertCard({
   const ink = amber ? "text-watch" : "text-risk";
   const vars = {
     pct,
-    call: formatINR(callLim),
+    fall: c < 0.005 ? "<1%" : formatPct(c),
     repay: formatINR(repay),
     target: formatPct(cfg.band.green),
     drawn: formatINR(drawn),

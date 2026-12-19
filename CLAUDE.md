@@ -64,7 +64,7 @@ This is a **prototype with a simulated lender**. No real money, no real lending,
 2. **Show every number.** Rate, fees, LTV, limit, what happens on a fall. No hidden terms. Transparency builds trust.
 3. **Safety over volume.** We measure success as people borrowing *and staying safe*, not as maximum drawdown. Never nudge users to take more.
 4. **Warn before, not after.** Every risk state has a pre-warning and a one-tap fix.
-5. **Plain language, Hindi + English.** No jargon without an inline explanation ("LTV: how much you can borrow for every ₹100 you pledge").
+5. **Plain language, Hindi + English.** Two fixed terms: **your limit** (the most you can borrow) and **margin-call level** (where a margin call starts). Describe the trigger as a fall in the pledged investments, never as "loan goes above ₹X". No jargon without an inline explanation ("LTV: how much you can borrow for every ₹100 you pledge").
 6. **Feel native.** Smooth, fast, interruptible motion; bottom sheets; toasts; haptic-style feedback. It should feel like an installed app.
 
 ---
@@ -91,7 +91,7 @@ This is a **prototype with a simulated lender**. No real money, no real lending,
 - **Mock OTP** confirmation (demo OTP shown on screen, e.g. 123456). Success screen with the sanctioned limit.
 
 ### F4. Withdraw with safety cushion
-- Amount input with a **live safety cushion bar** as the user types: green (≥ 40% cushion, or higher if the pledged mix fell further in the 2020 replay), amber (15–40%), red (< 15%), with plain copy: "Markets can fall 18% before you'd need to act." Also says whether the loan would have survived the 2020 crash, worked out from the pledged holdings (`crashFall`); nothing is claimed for holdings without 2020 prices.
+- Amount input with a **live safety cushion bar** as the user types: green (≥ 40% cushion, or higher if the pledged mix fell further in the 2020 replay), amber (15–40%), red (< 15%), with plain copy: "Your pledged investments can fall 18% before you'd need to act." Also says whether the loan would have survived the 2020 crash, worked out from the pledged holdings (`crashFall`); nothing is claimed for holdings without 2020 prices.
 - Quick-pick chips (e.g. ₹50k, ₹1L, ₹2L) that never default to the full limit.
 - **Redeem vs borrow comparison** for the same amount and an expected duration: exit load + tax on redeeming + lost growth, versus total interest on borrowing. A clear, conditional verdict ("Borrowing costs less if you repay within ~14 months"). Never present it as advice.
 - Show rate, processing fee and interest-only-on-what-you-use before confirming. Money "credited" to a masked bank account.

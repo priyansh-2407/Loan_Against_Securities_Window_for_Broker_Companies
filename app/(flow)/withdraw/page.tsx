@@ -380,7 +380,7 @@ function LimitUsed({ limit, drawn, callLim, available }: { limit: number; drawn:
             </div>
           ))}
         </dl>
-        <p className="text-[0.9375rem] leading-snug">{t("wd.full.buffer", { call: formatINR(callLim), limit: formatINR(Math.floor(limit)) })}</p>
+        <p className="text-[0.9375rem] leading-snug">{t("wd.full.buffer", { pct: formatPct(Math.max(0, cushion(drawn, callLim))) })}</p>
         <p className="text-[0.9375rem] leading-snug text-ink-muted">
           {more.ids.length > 0
             ? t("wd.full.how", { adds: formatINR(more.adds) })

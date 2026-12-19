@@ -86,7 +86,7 @@ function MarginCall() {
           </p>
           <h1 className="tabular mt-1 text-balance text-[1.75rem] font-semibold leading-tight">{t("mc.short", { amount: formatINR(plan.shortfall) })}</h1>
           <p className="mt-1.5 text-[0.9375rem] leading-snug">
-            {t("mc.why", { limit: formatINR(Math.floor(plan.limit)), call: formatINR(plan.callLimit), drawn: formatINR(plan.drawn) })}
+            {t("mc.why", { limit: formatINR(Math.floor(plan.limit)), drawn: formatINR(plan.drawn) })}
           </p>
 
           {/* 7-day countdown: one segment per day, text carries the meaning */}

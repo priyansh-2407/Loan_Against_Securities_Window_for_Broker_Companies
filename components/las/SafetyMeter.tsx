@@ -31,10 +31,8 @@ export function SafetyMeter({ drawn, callLim, inCall }: { drawn: number; callLim
   const arc = `M ${C - R} ${C} A ${R} ${R} 0 0 1 ${C + R} ${C}`;
   const message = !owes
     ? t("meter.noLoan")
-    : c < 0
-      ? t("wd.msg.over")
-      : inCall
-        ? t("meter.notFixed")
+    : c < 0 || inCall
+      ? t("meter.notFixed")
       : c < 0.005
         ? t("wd.msg.edge")
         : t(`wd.msg.${band}` as Key, { pct });

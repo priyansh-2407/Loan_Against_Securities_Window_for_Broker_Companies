@@ -220,7 +220,7 @@ function NextStep() {
     const key = tier === "margin_call" ? "call" : tier;
     const vars = {
       pct: formatPct(Math.max(0, c)),
-      call: formatINR(callLim),
+      fall: c < 0.005 ? "<1%" : formatPct(c),
       drawn: formatINR(drawn),
       repay: formatINR(Math.min(drawn, repayToSafe(drawn, callLim, cfg.band.green))),
       target: formatPct(cfg.band.green),
