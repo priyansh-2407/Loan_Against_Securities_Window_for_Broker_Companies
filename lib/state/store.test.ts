@@ -57,6 +57,17 @@ describe("a margin call in the app", () => {
     expect(s().loan.pledgedUnits[fut().id]).toBeUndefined();
   });
 
+  it("the demo market buttons move each type by its own share", () => {
+    const price = (id: string) => s().holdings.find((h) => h.id === id)!.price;
+    const before = Object.fromEntries(s().holdings.map((h) => [h.id, h.price]));
+    s().moveMarket(-0.1);
+    expect(price("reliance") / before.reliance).toBeCloseTo(0.9);
+    expect(price("embassy") / before.embassy).toBeCloseTo(0.935);
+    expect(price("liquid")).toBe(before.liquid);
+    s().resetMarket();
+    expect(price("embassy")).toBe(before.embassy);
+  });
+
   it("pledged units can't be edited away while money is owed", () => {
     s().setUnits("nifty", 100);
     expect(fund().units).toBe(1200);

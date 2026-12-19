@@ -320,7 +320,7 @@ export const en = {
   "sale.save": "Save order",
   "sale.saved": "Sell order saved",
   "demo.title": "Demo controls",
-  "demo.body": "Simulate the market and time to see warnings. Not real prices.",
+  "demo.body": "Simulate the share market and time. Equities move in full, REITs about two thirds, liquid and debt funds not at all. Not real prices.",
   "demo.fall5": "Market −5%",
   "demo.fall10": "Market −10%",
   "demo.rise5": "Market +5%",
@@ -489,7 +489,7 @@ export const en = {
   "home.loss": "{amount} ({pct}) total loss",
   "dash.pledge.none": "Everything you can pledge is already pledged",
   "dash.pledge.noneSub": "To borrow more later, repay part of your loan first.",
-  "whatif.all": "All holdings",
+  "whatif.all": "Share market falls",
   "whatif.reset": "Reset",
   "whatif.result": "Cushion {pct} · {band}",
   "sale.atMixed": "If prices fell by the amounts you set and nothing was fixed:",
@@ -503,8 +503,8 @@ export const en = {
   "group.reit": "REITs and InvITs",
   "group.other": "Others",
   "whatif.groupAll": "All in this group",
-  "whatif.body": "Set one fall for everything, or open a group to set its own. Nothing changes for real.",
-  "whatif.closed": "If prices fall {pct}: {result}",
+  "whatif.body": "Move the market, or open a group to set its own fall. Nothing changes for real.",
+  "whatif.closed": "If your pledged investments fall {pct}: {result}",
   "whatif.mixed": "−{pct} overall",
   "whatif.numbers": "Limit {limit} (was {was}). Loan to value {ltv}, margin call above {max}.",
 
@@ -647,6 +647,8 @@ export const en = {
   "home.cantPledge": "Can't be pledged",
   "wd.crash.yes": "At this amount, your loan would have survived the 2020 crash.",
   "wd.crash.no": "At this amount, your loan would not have survived the 2020 crash.",
+  "whatif.types": "Shares and equity funds fall this much, REITs about two thirds of it. Liquid and debt funds stay put.",
+  "whatif.closedMarket": "If the share market falls {pct}: {result}",
 };
 
 export type Key = keyof typeof en;

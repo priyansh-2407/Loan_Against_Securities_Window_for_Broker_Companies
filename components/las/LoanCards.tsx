@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { useHoldingName } from "@/components/las/Holding";
-import { CONFIG } from "@/config/defaults";
+import { CONFIG, MARKET_SHARE } from "@/config/defaults";
 import { DEMO_BANK } from "@/lib/data/portfolio";
 import {
   accrue,
@@ -36,6 +36,7 @@ import {
   formatPct,
   loanToValue,
   marginCall,
+  marketFalls,
   pledgedValue,
   stress,
   type AlertTier,
@@ -139,11 +140,27 @@ export function WhatIf({ onSeeSale }: { onSeeSale: (falls: Record<string, number
   const loan = useApp((s) => s.loan);
   const cfg = useLoanConfig();
   const pledged = holdings.filter((h) => loan.pledgedIds.includes(h.id));
-  // Whole percents per holding id. Starts at a 20% fall for everything (the research question).
-  const [pcts, setPcts] = useState<Record<string, number>>(() => Object.fromEntries(pledged.map((h) => [h.id, 20])));
+  /** What each holding falls (whole %) when the share market falls by `pct`: liquid funds stay put. */
+  const fromMarket = (pct: number) => Object.fromEntries(Object.entries(marketFalls(pledged, pct)).map(([id, v]) => [id, Math.round(v)]));
+  // Whole percents per holding id. Starts at a 20% market fall (the research question).
+  const [pcts, setPcts] = useState<Record<string, number>>(() => fromMarket(20));
+  // The market fall behind those numbers, until a group or holding is set by hand.
+  const [market, setMarket] = useState<number | null>(20);
   const pctOf = (id: string) => pcts[id] ?? 0;
   const falls = Object.fromEntries(pledged.map((h) => [h.id, pctOf(h.id) / 100]));
-  const setMany = (hs: Holding[], pct: number) => setPcts((p) => ({ ...p, ...Object.fromEntries(hs.map((h) => [h.id, pct])) }));
+  const setMany = (hs: Holding[], pct: number) => {
+    setMarket(null);
+    setPcts((p) => ({ ...p, ...Object.fromEntries(hs.map((h) => [h.id, pct])) }));
+  };
+  const setAll = (pct: number) => {
+    setMarket(pct);
+    setPcts(fromMarket(pct));
+  };
+  /** "All in this group" leaves funds that don't follow the share market alone, unless that's all there is. */
+  const movers = (hs: Holding[]) => {
+    const m = hs.filter((h) => MARKET_SHARE[h.kind] > 0);
+    return m.length > 0 ? m : hs;
+  };
   const [open, setOpen] = useState(false);
   const [openGroup, setOpenGroup] = useState<Key | null>(null);
 
@@ -194,7 +211,7 @@ export function WhatIf({ onSeeSale }: { onSeeSale: (falls: Record<string, number
           <span className="min-w-0">
             <span className="block text-[1.0625rem] font-semibold">{t("whatif.title")}</span>
             <span className="tabular block text-[0.875rem] text-ink-muted">
-              {open ? t("whatif.body") : anyFall ? t("whatif.closed", { pct: `${fallOf(pledged).pct}%`, result }) : result}
+              {open ? t("whatif.body") : anyFall ? t(market !== null ? "whatif.closedMarket" : "whatif.closed", { pct: `${market ?? fallOf(pledged).pct}%`, result }) : result}
             </span>
           </span>
           <Chevron open={open} />
@@ -215,7 +232,14 @@ export function WhatIf({ onSeeSale }: { onSeeSale: (falls: Record<string, number
             </div>
           </div>
 
-          <FallSlider label={t("whatif.all")} value={fallOf(pledged).pct} text={fallText(pledged)} onChange={(v) => setMany(pledged, v)} strong />
+          <FallSlider
+            label={t("whatif.all")}
+            value={market ?? fallOf(pledged).pct}
+            text={market === null ? fallText(pledged) : undefined}
+            note={t("whatif.types")}
+            onChange={setAll}
+            strong
+          />
 
           <ul className="divide-y divide-border border-y border-border">
             {groups.map(({ key, items }) => {
@@ -236,8 +260,8 @@ export function WhatIf({ onSeeSale }: { onSeeSale: (falls: Record<string, number
                   </button>
                   {isOpen && (
                     <div className="pb-2">
-                      {items.length > 1 && (
-                        <FallSlider label={t("whatif.groupAll")} value={fallOf(items).pct} text={fallText(items)} onChange={(v) => setMany(items, v)} strong />
+                      {movers(items).length > 1 && (
+                        <FallSlider label={t("whatif.groupAll")} value={fallOf(movers(items)).pct} text={fallText(movers(items))} onChange={(v) => setMany(movers(items), v)} strong />
                       )}
                       {items.map((h) => {
                         const row = s.rows.find((x) => x.id === h.id)!;
@@ -281,7 +305,7 @@ export function WhatIf({ onSeeSale }: { onSeeSale: (falls: Record<string, number
             {anyFall && (
               <button
                 type="button"
-                onClick={() => setMany(pledged, 0)}
+                onClick={() => setAll(0)}
                 className="pressable min-h-11 rounded-full px-4 text-[0.9375rem] font-medium text-primary active:bg-primary-tint"
               >
                 {t("whatif.reset")}

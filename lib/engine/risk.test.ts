@@ -6,6 +6,8 @@ import {
   cureDeadline,
   cushion,
   cushionBand,
+  marketFalls,
+  marketMoveFor,
   marginCall,
   maxSafeFall,
   stress,
@@ -136,4 +138,21 @@ describe("7-day cure window", () => {
   it("on 4 Mar → 4 days left", () => expect(cureDaysLeft("2027-03-01", "2027-03-04")).toBe(4));
   it("after the deadline → 0", () => expect(cureDaysLeft("2027-03-01", "2027-03-10")).toBe(0));
   it("never more than 7, even if today is before the start", () => expect(cureDaysLeft("2027-03-05", "2027-03-01")).toBe(7));
+});
+
+describe("a market move by type of holding", () => {
+  it("market −10%: equities −10%, REITs −6.5%, liquid and debt funds and futures margin 0%", () => {
+    expect(marketMoveFor("equity_mf", -0.1)).toBeCloseTo(-0.1);
+    expect(marketMoveFor("share", -0.1)).toBeCloseTo(-0.1);
+    expect(marketMoveFor("etf", -0.1)).toBeCloseTo(-0.1);
+    expect(marketMoveFor("reit", -0.1)).toBeCloseTo(-0.065);
+    for (const k of ["liquid_mf", "debt_mf", "fno"] as const) expect(marketMoveFor(k, -0.1)).toBeCloseTo(0);
+  });
+
+  it("a loan on liquid funds only doesn't change when the market falls 50%", () => {
+    const liq = mk("liq", "liquid_mf", 100, 1000); // ₹1,00,000 → margin-call limit ₹85,000
+    const s = stress([liq], ["liq"], 60000, { falls: marketFalls([liq], 0.5) });
+    expect(s.callLimitAfter).toBeCloseTo(85000);
+    expect(s.cushionAfter).toBe(s.cushionBefore);
+  });
 });

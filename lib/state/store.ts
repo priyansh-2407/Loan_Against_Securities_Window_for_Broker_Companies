@@ -17,6 +17,7 @@ import {
   collateral,
   eligibleLimit,
   marginCall,
+  marketMoveFor,
   removeSold,
   closeOut,
   type CreditBucket,
@@ -234,9 +235,8 @@ export const useApp = create<State>()(
       moveMarket: (pct) => {
         set((s) => ({
           basePrices: s.basePrices ?? Object.fromEntries(s.holdings.map((h) => [h.id, h.price])),
-          // Futures are held as a margin deposit, which doesn't move with prices (their daily profit or
-          // loss isn't simulated).
-          holdings: s.holdings.map((h) => (h.kind === "fno" ? h : { ...h, price: Math.max(0, h.price * (1 + pct)) })),
+          // Each type follows its own share of the move: equities all of it, REITs part, liquid funds none.
+          holdings: s.holdings.map((h) => ({ ...h, price: Math.max(0, h.price * (1 + marketMoveFor(h.kind, pct))) })),
           marketMove: (1 + s.marketMove) * (1 + pct) - 1,
         }));
         get().syncMarginCall();

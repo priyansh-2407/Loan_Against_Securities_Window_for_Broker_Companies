@@ -48,6 +48,23 @@ export const RBI_CAP: Record<AssetKind, number> = {
   commodity_etf: 0,
 };
 
+/**
+ * How much of a share-market move each type follows (demo assumption). 1 = all of it.
+ * REITs: in Jan-Apr 2020 the Embassy REIT fell about 65% as much as our Nifty fund (25% vs 38%).
+ * Liquid and debt funds hold bonds and deposits, so a share-market fall barely touches them.
+ */
+export const MARKET_SHARE: Record<AssetKind, number> = {
+  equity_mf: 1,
+  share: 1,
+  etf: 1,
+  reit: 0.65,
+  invit: 0.65,
+  debt_mf: 0,
+  liquid_mf: 0,
+  fno: 0, // held as a margin deposit, which doesn't move with prices
+  commodity_etf: 0,
+};
+
 /** Below this cushion the loan is red and we alert. */
 const RED_BELOW = 0.15;
 

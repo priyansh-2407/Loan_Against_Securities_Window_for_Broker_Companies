@@ -9,10 +9,10 @@
  *
  * Pass the margin-call limit (callLimit) as `limit` to cushion().
  */
-import { CONFIG, type Config } from "@/config/defaults";
+import { CONFIG, MARKET_SHARE, type Config } from "@/config/defaults";
 import { addDays, daysBetween } from "./dates";
 import { callLimit, eligibleAmount, eligibleLimit, holdingValue } from "./eligibility";
-import type { Holding } from "./types";
+import type { AssetKind, Holding } from "./types";
 
 export function cushion(drawn: number, limit: number): number {
   if (limit <= 0) return drawn > 0 ? -1 : 0; // no limit: any drawn amount is fully short
@@ -85,6 +85,19 @@ export interface StressResult {
   cushionAfter: number;
   shortfall: number;
   tierAfter: AlertTier;
+}
+
+/**
+ * What a share-market move means for one type of holding.
+ * Example, market −10%: equity fund −10%, REIT −6.5%, liquid fund 0%.
+ */
+export function marketMoveFor(kind: AssetKind, pct: number): number {
+  return pct * MARKET_SHARE[kind];
+}
+
+/** The fall in each holding if the share market falls by `fall` (a fraction). Feed this to stress(). */
+export function marketFalls(holdings: readonly Holding[], fall: number): Record<string, number> {
+  return Object.fromEntries(holdings.map((h) => [h.id, marketMoveFor(h.kind, fall)]));
 }
 
 /**
