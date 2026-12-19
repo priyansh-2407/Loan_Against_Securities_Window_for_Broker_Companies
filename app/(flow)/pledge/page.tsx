@@ -14,6 +14,7 @@ import { CoachMark } from "@/components/las/CoachMark";
 import { FlowBar, StickyFooter } from "@/components/las/Chrome";
 import { HoldingAvatar, useHoldingName } from "@/components/las/Holding";
 import { PlantArt } from "@/components/las/Art";
+import { FreshFlow } from "@/components/las/FreshFlow";
 import { Hydrated } from "@/components/las/Providers";
 import { SellOrderList } from "@/components/las/SellOrderList";
 import { CONFIG } from "@/config/defaults";
@@ -37,7 +38,9 @@ const STEP_OF: Record<Phase, number> = { select: 1, order: 2, review: 3, otp: 4,
 export default function PledgePage() {
   return (
     <Hydrated>
-      <Pledge />
+      <FreshFlow>
+        <Pledge />
+      </FreshFlow>
     </Hydrated>
   );
 }

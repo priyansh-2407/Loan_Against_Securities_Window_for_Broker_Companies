@@ -13,6 +13,7 @@ import { FlowBar, StickyFooter } from "@/components/las/Chrome";
 import { useHoldingName } from "@/components/las/Holding";
 import { DemoControls } from "@/components/las/LoanCards";
 import { RepaySheet, SaleSheet } from "@/components/las/LoanSheets";
+import { FreshFlow } from "@/components/las/FreshFlow";
 import { Hydrated } from "@/components/las/Providers";
 import { CONFIG } from "@/config/defaults";
 import { cureDaysLeft, cureDeadline, formatINR, marginCallPlan } from "@/lib/engine";
@@ -22,7 +23,9 @@ import { useApp } from "@/lib/state/store";
 export default function MarginCallPage() {
   return (
     <Hydrated>
-      <MarginCall />
+      <FreshFlow>
+        <MarginCall />
+      </FreshFlow>
     </Hydrated>
   );
 }

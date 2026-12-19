@@ -14,6 +14,7 @@ import { Button, ButtonLink } from "@/components/las/Button";
 import { FlowBar, StickyFooter } from "@/components/las/Chrome";
 import { CushionBar } from "@/components/las/CushionBar";
 import { PlantArt } from "@/components/las/Art";
+import { FreshFlow } from "@/components/las/FreshFlow";
 import { Hydrated } from "@/components/las/Providers";
 import { RedeemVsBorrowSheet } from "@/components/las/RedeemVsBorrow";
 import { CONFIG } from "@/config/defaults";
@@ -42,7 +43,9 @@ const MAX_DIGITS = 10; // ₹99,99,99,999: far above the ₹1 crore cap, so the 
 export default function WithdrawPage() {
   return (
     <Hydrated>
-      <Withdraw />
+      <FreshFlow>
+        <Withdraw />
+      </FreshFlow>
     </Hydrated>
   );
 }

@@ -19,6 +19,7 @@ import {
   useLoanNumbers,
 } from "@/components/las/LoanCards";
 import { RepaySheet, SaleSheet } from "@/components/las/LoanSheets";
+import { toast } from "sonner";
 import { LoanTimeline } from "@/components/las/LoanTimeline";
 import { SafetyMeter } from "@/components/las/SafetyMeter";
 import { PayoutCard } from "@/components/las/PayoutCredit";
@@ -133,8 +134,6 @@ function Dashboard() {
             size="md"
             variant="secondary"
             onClick={() => track("withdraw_started", { from: "dashboard" })}
-            aria-disabled={available <= 0}
-            className={available <= 0 ? "pointer-events-none opacity-50" : ""}
           >
             {t("dash.act.withdraw")}
           </ButtonLink>
@@ -148,9 +147,9 @@ function Dashboard() {
           </button>
           <button
             type="button"
-            disabled={more.ids.length === 0}
-            onClick={() => pledgeMore("actions")}
-            className="pressable min-h-11 rounded-full border border-border bg-card text-[0.9375rem] font-medium disabled:opacity-50"
+            // Nothing left to pledge: say why instead of greying out, which looks broken.
+            onClick={() => (more.ids.length ? pledgeMore("actions") : toast(t("dash.pledge.none"), { description: t("dash.pledge.noneSub") }))}
+            className="pressable min-h-11 rounded-full border border-border bg-card text-[0.9375rem] font-medium"
           >
             {t("dash.act.pledge")}
           </button>

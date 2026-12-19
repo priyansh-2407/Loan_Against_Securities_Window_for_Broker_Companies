@@ -503,4 +503,6 @@ export const hi: Record<Key, string> = {
   "time.inDays": "{n} दिन में",
   "home.loan.thin": "आपका कुशन कम हो रहा है",
   "home.loss": "कुल नुकसान {amount} ({pct})",
+  "dash.pledge.none": "गिरवी रखने लायक सब कुछ पहले से गिरवी है",
+  "dash.pledge.noneSub": "बाद में और उधार लेने के लिए पहले लोन का कुछ हिस्सा चुकाएँ।",
 };

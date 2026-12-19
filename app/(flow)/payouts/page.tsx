@@ -13,6 +13,7 @@ import { FlowBar, StickyFooter } from "@/components/las/Chrome";
 import { useHoldingName } from "@/components/las/Holding";
 import { DemoControls } from "@/components/las/LoanCards";
 import { useCreditLine } from "@/components/las/PayoutCredit";
+import { FreshFlow } from "@/components/las/FreshFlow";
 import { Hydrated } from "@/components/las/Providers";
 import { CONFIG } from "@/config/defaults";
 import { creditTotal, formatINR, formatPct, nextPayoutDate, payoutHoldings, payoutOutlook, type PayoutMode } from "@/lib/engine";
@@ -24,7 +25,9 @@ const MODES: PayoutMode[] = ["off", "interest", "interest_and_principal"];
 export default function PayoutsPage() {
   return (
     <Hydrated>
-      <Payouts />
+      <FreshFlow>
+        <Payouts />
+      </FreshFlow>
     </Hydrated>
   );
 }

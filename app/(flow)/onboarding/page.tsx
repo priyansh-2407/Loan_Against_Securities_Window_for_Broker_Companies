@@ -18,6 +18,7 @@ import { useState } from "react";
 import { GuideScene, PlantArt } from "@/components/las/Art";
 import { Button } from "@/components/las/Button";
 import { FlowBar, StickyFooter } from "@/components/las/Chrome";
+import { FreshFlow } from "@/components/las/FreshFlow";
 import { Hydrated } from "@/components/las/Providers";
 import { VideoSlot } from "@/components/las/VideoSlot";
 import { useT, type Key } from "@/lib/i18n";
@@ -36,7 +37,15 @@ const STEPS = [
 const OPTIONS: CheckAnswer[] = ["fixed", "dont_know", "add_or_sell", "lender_takes_all"];
 const CORRECT: CheckAnswer = "add_or_sell";
 
-export default function Onboarding() {
+export default function OnboardingPage() {
+  return (
+    <FreshFlow>
+      <Onboarding />
+    </FreshFlow>
+  );
+}
+
+function Onboarding() {
   const [phase, setPhase] = useState<Phase>("intro");
   const [step, setStep] = useState(0);
   const router = useRouter();

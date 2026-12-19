@@ -512,6 +512,8 @@ export const en = {
   "time.inDays": "in {n} days",
   "home.loan.thin": "Your cushion is getting thin",
   "home.loss": "{amount} ({pct}) total loss",
+  "dash.pledge.none": "Everything you can pledge is already pledged",
+  "dash.pledge.noneSub": "To borrow more later, repay part of your loan first.",
 };
 
 export type Key = keyof typeof en;
