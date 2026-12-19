@@ -4,6 +4,10 @@ A mobile-first prototype of a **loan-against-securities experience inside an inv
 
 Part of an Associate Product Manager case study by **Priyansh Gupta**.
 
+### [▶ Open the app](https://priyansh-2407.github.io/Loan_Against_Securities_Window_for_Broker_Companies/) · [📉 Open the 2020 crash replay](https://priyansh-2407.github.io/Loan_Against_Securities_Window_for_Broker_Companies/replay/)
+
+Best on a phone. On a computer it shows in a phone-width column.
+
 > **Prototype only.** The lender is simulated: no real lending, KYC, OTP or payments, and nothing here is investment advice.
 
 ## The problem
@@ -32,7 +36,7 @@ Full research: [`docs/RESEARCH.md`](docs/RESEARCH.md).
 
 ## Evidence: the 2020 crash replay
 
-The demo portfolio run through real daily prices, 1 January to 30 April 2020, with nobody repaying. Open `/replay` to play it.
+The demo portfolio run through real daily prices, 1 January to 30 April 2020, with nobody repaying. [Play it here](https://priyansh-2407.github.io/Loan_Against_Securities_Window_for_Broker_Companies/replay/).
 
 | Borrowed (share of limit) | Early warning | Margin call | Notice |
 |---|---|---|---|

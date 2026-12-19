@@ -187,7 +187,7 @@ RBI caps are from lender and fintech summaries of the amended Commercial Banks (
   - Stocks and REITs: Yahoo Finance daily history (e.g. `RELIANCE.NS`, `EMBASSY.NS`).
   - Include a script to refresh the cache and commit the cached crash-window data.
 - **Structure suggestion:** `app/` (routes), `components/` (UI), `lib/engine/` (pure calculations + tests), `lib/data/` (price fetching + cache), `lib/i18n/`, `lib/analytics/`, `config/` (defaults), `docs/`.
-- **Deploy:** Vercel. Keep the README's setup steps working from a fresh clone.
+- **Deploy:** GitHub Pages, as a static export (`output: "export"`), published by `.github/workflows/pages.yml` on every push to main. No server features (route handlers, server actions) can be used. Keep the README's setup steps working from a fresh clone.
 
 ---
 
