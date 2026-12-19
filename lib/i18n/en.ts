@@ -635,6 +635,14 @@ export const en = {
   "pledge.more.doneOwe": "You owe {drawn}, so {left} is available. Nothing new was borrowed.",
   "pledge.more.doneShort": "You owe {drawn}, still {short} above your limit. The margin call isn't over yet.",
   "pledge.more.doneCured": "Your margin call is over. You owe {drawn}, back within your limit.",
+
+  // Portfolio: what's pledged and what's free
+  "home.pledged": "Pledged",
+  "home.free": "Free",
+  "home.pledgedNote": "Pledged investments are still yours and keep growing or falling with the market. You just can't sell them for now.",
+  "home.pledgedAll": "All pledged",
+  "home.pledgedSome": "{n} pledged",
+  "home.loan.full": "You've used your full limit.",
 };
 
 export type Key = keyof typeof en;

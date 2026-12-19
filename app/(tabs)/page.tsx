@@ -5,7 +5,7 @@
  * The main card changes with the borrower's situation and always shows ONE next step:
  * offer → limit ready → loan healthy → early warning → margin call.
  */
-import { ArrowRight, HandCoins, OctagonAlert, ShieldCheck, Sparkle, TriangleAlert, type LucideIcon } from "lucide-react";
+import { Lock, ArrowRight, HandCoins, OctagonAlert, ShieldCheck, Sparkle, TriangleAlert, type LucideIcon } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { ButtonLink } from "@/components/las/Button";
 import { CushionBar } from "@/components/las/CushionBar";
@@ -25,6 +25,7 @@ import {
   isEligible,
   portfolioGain,
   repayToSafe,
+  pledgeSplit,
 } from "@/lib/engine";
 import { useT, type Key } from "@/lib/i18n";
 import { useApp, useLoanConfig } from "@/lib/state/store";
@@ -40,6 +41,9 @@ function HomeContent() {
   const total = holdings.reduce((a, h) => a + holdingValue(h), 0);
   const gain = portfolioGain(holdings);
   const split = allocation(holdings);
+  // Pledged units are still owned, so they stay in the total; this only says which part is locked.
+  const pledgedUnits = useApp((s) => s.loan.pledgedUnits);
+  const pledge = pledgeSplit(holdings, pledgedUnits);
 
   return (
     <div className="enter flex flex-col gap-4 px-5 pb-2 pt-5">
@@ -63,6 +67,23 @@ function HomeContent() {
             ))}
           </div>
         )}
+        {pledge.pledged > 0 && (
+          <>
+            <dl className="tabular mt-4 grid grid-cols-2 gap-4 border-t border-hero-track pt-3">
+              <div>
+                <dt className="flex items-center gap-1 text-[0.8125rem] text-hero-muted">
+                  <Lock aria-hidden size={13} strokeWidth={2.25} /> {t("home.pledged")}
+                </dt>
+                <dd className="text-[1.0625rem] font-semibold">{formatINR(pledge.pledged)}</dd>
+              </div>
+              <div>
+                <dt className="text-[0.8125rem] text-hero-muted">{t("home.free")}</dt>
+                <dd className="text-[1.0625rem] font-semibold">{formatINR(pledge.free)}</dd>
+              </div>
+            </dl>
+            <p className="mt-2 text-pretty text-[0.8125rem] text-hero-muted">{t("home.pledgedNote")}</p>
+          </>
+        )}
       </section>
 
       <NextStep />
@@ -82,6 +103,7 @@ function HomeContent() {
               const eligible = isEligible(h);
               const units = h.units.toLocaleString("en-IN");
               const g = holdingGain(h);
+              const locked = Math.min(h.units, pledgedUnits[h.id] ?? 0);
               return (
                 <li key={h.id} className="flex items-center gap-3 px-4 py-3">
                   <HoldingAvatar h={h} />
@@ -94,6 +116,14 @@ function HomeContent() {
                       {t(h.units === 1 ? "home.unit" : "home.units", { units })}
                       {!eligible && h.price > 0 && ` · ${t("home.notEligibleNote")}`}
                     </p>
+                    {locked > 0 && (
+                      <p className="tabular mt-0.5 flex items-start gap-1 text-[0.8125rem] font-medium text-primary">
+                        <Lock aria-hidden size={13} strokeWidth={2.25} className="mt-[0.2em] shrink-0" />
+                        {locked >= h.units
+                          ? t("home.pledgedAll")
+                          : t("home.pledgedSome", { n: locked.toLocaleString("en-IN", { maximumFractionDigits: 3 }) })}
+                      </p>
+                    )}
                   </div>
                   <p className="tabular shrink-0 text-right text-[0.9375rem] font-medium">
                     {h.price > 0 ? (
@@ -209,7 +239,7 @@ function NextStep() {
     <Card
       Icon={safe ? ShieldCheck : TriangleAlert}
       tone={safe ? "safe" : "thin"}
-      eyebrow={t(safe ? "home.loan.eyebrow" : "home.loan.thin")} title={t("home.loan.title", { amount: formatINR(drawn) })} body={t("home.loan.body", { amount: formatINR(Math.floor(available)) })}>
+      eyebrow={t(safe ? "home.loan.eyebrow" : "home.loan.thin")} title={t("home.loan.title", { amount: formatINR(drawn) })} body={available >= 1 ? t("home.loan.body", { amount: formatINR(Math.floor(available)) }) : t("home.loan.full")}>
       <div className="mt-4">
         <CushionBar used={drawn} limit={callLim} />
       </div>

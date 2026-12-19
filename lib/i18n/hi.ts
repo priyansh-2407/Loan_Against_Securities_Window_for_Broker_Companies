@@ -626,4 +626,12 @@ export const hi: Record<Key, string> = {
   "pledge.more.doneOwe": "आप पर {drawn} बकाया है, इसलिए {left} उपलब्ध है। कोई नया उधार नहीं लिया गया।",
   "pledge.more.doneShort": "आप पर {drawn} बकाया है, जो लिमिट से अब भी {short} ज़्यादा है। मार्जिन कॉल अभी ख़त्म नहीं हुआ।",
   "pledge.more.doneCured": "मार्जिन कॉल ख़त्म हो गया। आप पर {drawn} बकाया है, जो अब लिमिट के अंदर है।",
+
+  // Portfolio: what's pledged and what's free
+  "home.pledged": "गिरवी",
+  "home.free": "बिना गिरवी",
+  "home.pledgedNote": "गिरवी निवेश अब भी आपके हैं और बाज़ार के साथ घटते-बढ़ते रहते हैं। बस अभी आप इन्हें बेच नहीं सकते।",
+  "home.pledgedAll": "सभी यूनिट गिरवी",
+  "home.pledgedSome": "{n} गिरवी",
+  "home.loan.full": "आपकी पूरी लिमिट इस्तेमाल हो चुकी है।",
 };

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { collateral, freeUnits, pledgeAll, removeSold } from "./collateral";
 import { eligibleLimit } from "./eligibility";
 import { mk } from "./fixtures";
+import { pledgeSplit } from "./portfolio";
 
 const fund = mk("fund", "equity_mf", 150, 100);
 const share = mk("share", "share", 10, 2000);
@@ -26,4 +27,12 @@ describe("a forced sale takes only pledged units", () => {
     expect(freeUnits(r.holdings[0], r.pledgedUnits)).toBe(50);
     expect(r.holdings[1].units).toBe(10);
   });
+});
+
+describe("pledgeSplit: the portfolio total stays whole, split into pledged and free", () => {
+  it("100 of 150 fund units and no shares pledged → ₹10,000 pledged, ₹5,000 + ₹20,000 free", () =>
+    expect(pledgeSplit([fund, share], { fund: 100 })).toEqual({ pledged: 10000, free: 25000 }));
+  it("nothing pledged → all free", () => expect(pledgeSplit([fund], {})).toEqual({ pledged: 0, free: 15000 }));
+  it("the parts add up to the rounded total even with paise: ₹100.60 = ₹50 + ₹51", () =>
+    expect(pledgeSplit([mk("a", "equity_mf", 2, 50.3)], { a: 1 })).toEqual({ pledged: 50, free: 51 }));
 });
