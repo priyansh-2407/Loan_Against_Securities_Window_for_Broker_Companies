@@ -271,7 +271,7 @@ export const useApp = create<State>()(
         get().track("payout_mode_set", { mode, from });
       },
       track: (name, props) =>
-        set((s) => ({ events: [...s.events, { name, props, session: s.session, ts: Date.now() }].slice(-2000) })),
+        set((s) => ({ events: [...s.events, { name, props, session: s.session, ts: Date.now(), date: s.clock }].slice(-2000) })),
       resetDemo: () => set({ ...freshDemo() }),
       clearAnalytics: () => set({ events: [] }),
     }),

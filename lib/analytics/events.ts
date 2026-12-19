@@ -24,5 +24,7 @@ export interface AnalyticsEvent {
   /** One demo run. "Reset demo" starts a new session but keeps past events for the funnel. */
   session: string;
   ts: number;
+  /** The simulated date (YYYY-MM-DD), so "safe for 90 days" follows the demo clock. Missing on old events. */
+  date?: string;
   props?: Record<string, string | number | boolean>;
 }

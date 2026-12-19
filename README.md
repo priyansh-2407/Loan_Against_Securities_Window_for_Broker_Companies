@@ -51,9 +51,18 @@ The demo portfolio run through real daily prices, 1 January to 30 April 2020, wi
 
 Limits: one crash, one sample portfolio, end-of-day prices. The findings are pinned by tests in `lib/data/crash.test.ts`. Refresh the prices with `npm run prices` (mfapi.in and Yahoo Finance).
 
-## Status
+## How success is measured
 
-In development. Product spec and working rules for contributors (and Claude Code) are in [`CLAUDE.md`](CLAUDE.md).
+In the app: **Settings → Product analytics**. It's built from taps in your own browser; nothing is sent anywhere.
+
+- **Main goal:** borrowers with no forced sale within 90 days. Not bigger loans.
+- **Funnel:** saw the offer → tapped borrow → finished or skipped the guide → pledged → withdrew. Key ratio: tapped borrow → withdrew.
+- **Does the guide help?** Completers vs skippers, on withdrawing and on the "what if investments fall 20%?" question. People choose to skip, so only an A/B test could prove cause.
+- **Safety checks:** share of limit used, cushion below 15%, action taken after a warning, margin calls per 100 borrowers, forced sales, help requests.
+
+The "Sample data" view is made up to show the screen with more people. It is not research or a result.
+
+Product spec and working rules: [`CLAUDE.md`](CLAUDE.md).
 
 ## Run it locally
 

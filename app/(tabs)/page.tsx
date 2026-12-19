@@ -6,7 +6,7 @@
  * offer → limit ready → loan healthy → early warning → margin call.
  */
 import { ArrowRight, HandCoins, OctagonAlert, ShieldCheck, Sparkle, TriangleAlert, type LucideIcon } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { ButtonLink } from "@/components/las/Button";
 import { CushionBar } from "@/components/las/CushionBar";
 import { HoldingAvatar, useHoldingColour, useHoldingName } from "@/components/las/Holding";
@@ -144,6 +144,17 @@ function NextStep() {
     }
   }, [showOffer, offer, track]);
 
+  // Being warned here counts the same as being warned on the Loan tab. Logged once per level.
+  const c = cushion(drawn, callLim);
+  const tier = hasLoan && drawn > 0 ? alertTier(c, cfg) : "none";
+  const loggedTier = useRef<string>("none");
+  useEffect(() => {
+    if (tier !== "none" && tier !== loggedTier.current) {
+      track("alert_shown", { tier, cushion: Math.round(c * 1000) / 1000, screen: "home" });
+    }
+    loggedTier.current = tier;
+  }, [tier, c, track]);
+
   if (showOffer) {
     return (
       <Card Icon={Sparkle} eyebrow={t("home.offer.eyebrow")} title={t("home.offer.title", { limit: formatINR(Math.floor(offer)) })} body={t("home.offer.body")}>
@@ -166,8 +177,6 @@ function NextStep() {
     );
   }
 
-  const c = cushion(drawn, callLim);
-  const tier = alertTier(c, cfg);
   if (tier !== "none") {
     const red = cushionBand(c) === "red";
     const key = tier === "margin_call" ? "call" : tier;
