@@ -655,6 +655,10 @@ export const en = {
   "pledge.order.more": "Expect more to be sold than you're short by, because selling also lowers your limit. Liquid funds need the most sold. Costs below are estimates if all of it were sold.",
   "pledge.order.tax0.exemption": "₹0 tax: the gain is within the ₹1.25 lakh yearly exemption",
   "pledge.order.tax0.no_gain": "₹0 tax: no gain to tax",
+  "wd.risk.title": "This leaves only a {pct} cushion",
+  "wd.risk.body": "If your pledged investments fall {pct}, a margin call starts and you'd have 7 days to repay or pledge more.",
+  "wd.risk.safer": "Take {amount} instead",
+  "wd.risk.go": "Continue with {amount}",
 };
 
 export type Key = keyof typeof en;

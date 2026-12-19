@@ -10,6 +10,8 @@ export type EventName =
   | "otp_confirmed"
   | "withdraw_started"
   | "withdraw_completed"
+  /** The "are you sure?" on a risky amount: took the safer amount, or went on. */
+  | "risk_confirm"
   /** Where the loan stands now: share of limit used, cushion, and whether a margin call is open. */
   | "loan_state"
   | "alert_shown"

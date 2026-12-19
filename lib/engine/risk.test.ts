@@ -8,6 +8,7 @@ import {
   cushionBand,
   marketFalls,
   marketMoveFor,
+  needsRiskConfirm,
   marginCall,
   maxSafeFall,
   stress,
@@ -155,4 +156,14 @@ describe("a market move by type of holding", () => {
     expect(s.callLimitAfter).toBeCloseTo(85000);
     expect(s.cushionAfter).toBe(s.cushionBefore);
   });
+});
+
+describe("ask before a risky withdrawal", () => {
+  it.each([
+    [0.1, null, true], // red band
+    [0.149, 0.05, true],
+    [0.25, 0.33, true], // amber, but it wouldn't have survived 2020
+    [0.35, 0.33, false],
+    [0.25, null, false], // amber and no 2020 prices: no claim, no interruption
+  ] as const)("cushion %d, 2020 fall %s → %s", (c, fall, want) => expect(needsRiskConfirm(c, fall)).toBe(want));
 });

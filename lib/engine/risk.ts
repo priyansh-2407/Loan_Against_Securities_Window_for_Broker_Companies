@@ -146,6 +146,15 @@ export function stress(
   };
 }
 
+/**
+ * Should a withdrawal ask "are you sure?" first: it leaves a red cushion, or less than these holdings
+ * needed to survive the 2020 crash (`crashFall`, null if unknown).
+ * Example: cushion 25% where 33% was needed → yes. Cushion 35% → no.
+ */
+export function needsRiskConfirm(c: number, crashFall: number | null, cfg: Config = CONFIG): boolean {
+  return cushionBand(c, cfg) === "red" || (crashFall !== null && c < crashFall);
+}
+
 /** The lender may sell after the cure window: 7 days from the margin call. */
 export function cureDeadline(startIso: string, cfg: Config = CONFIG): string {
   return addDays(startIso, cfg.cureDays);

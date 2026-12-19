@@ -35,9 +35,11 @@ import {
   termEnd,
   termStart,
   validateWithdraw,
+  needsRiskConfirm,
 } from "@/lib/engine";
 import { useFormatDate, useT, type Key } from "@/lib/i18n";
-import { useApp, useCollateral, useLoanConfig } from "@/lib/state/store";
+import { Sheet } from "@/components/las/Sheet";
+import { useApp, useCollateral, useCrashFall, useLoanConfig } from "@/lib/state/store";
 
 type Phase = "amount" | "review" | "done";
 const MAX_DIGITS = 10; // ₹99,99,99,999: far above the ₹1 crore cap, so the cap message shows instead.
@@ -142,12 +144,24 @@ function AmountStep({
 }) {
   const t = useT();
   const [compare, setCompare] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  const track = useApp((s) => s.track);
+  const fall = useCrashFall();
   const error = validateWithdraw(amount, available);
   const after = drawn + amount;
   const cfg = useLoanConfig();
   const band = cushionBand(cushion(after, callLim), cfg);
   const safeMax = Math.min(available, safeWithdrawMax(drawn, callLim, cfg));
   const chips = quickPicks(available, safeMax);
+  const c = cushion(after, callLim);
+  const risky = needsRiskConfirm(c, fall, cfg);
+  const canTakeLess = canWithdraw(safeMax) && safeMax < amount;
+  const choose = (choice: "safer" | "continue") => {
+    track("risk_confirm", { choice, amount, safer: safeMax, cushion: Math.round(c * 1000) / 1000 });
+    setConfirm(false);
+    if (choice === "safer") setAmount(safeMax);
+    else onNext();
+  };
   const showFix = amount > 0 && error === null && band !== "green" && safeMax > 0;
 
   return (
@@ -247,9 +261,21 @@ function AmountStep({
           </>
         )}
       </div>
+      {/* A pause, not a block: the choice stays with the borrower. 47% would take more than they need. */}
+      <Sheet open={confirm} onOpenChange={setConfirm} title={t("wd.risk.title", { pct: formatPct(Math.max(0, c)) })} description={t("wd.risk.body", { pct: c < 0.005 ? "<1%" : formatPct(c) })}>
+        <div className="flex flex-col gap-4">
+          {fall !== null && c < fall && <p className="rounded-xl bg-watch-tint px-3 py-2.5 text-[0.9375rem] text-watch">{t("wd.crash.no")}</p>}
+          <div className="flex flex-col gap-2.5">
+            {canTakeLess && <Button onClick={() => choose("safer")}>{t("wd.risk.safer", { amount: formatINR(safeMax) })}</Button>}
+            <Button variant={canTakeLess ? "ghost" : "secondary"} onClick={() => choose("continue")}>
+              {t("wd.risk.go", { amount: formatINR(amount) })}
+            </Button>
+          </div>
+        </div>
+      </Sheet>
       <RedeemVsBorrowSheet open={compare} onOpenChange={setCompare} amount={amount} />
       <StickyFooter screen="withdraw_amount">
-        <Button disabled={error !== null} onClick={onNext}>
+        <Button disabled={error !== null} onClick={() => (risky ? setConfirm(true) : onNext())}>
           {t("wd.cta")}
         </Button>
       </StickyFooter>

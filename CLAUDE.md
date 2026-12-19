@@ -93,6 +93,7 @@ This is a **prototype with a simulated lender**. No real money, no real lending,
 ### F4. Withdraw with safety cushion
 - Amount input with a **live safety cushion bar** as the user types: green (≥ 40% cushion, or higher if the pledged mix fell further in the 2020 replay), amber (15–40%), red (< 15%), with plain copy: "Your pledged investments can fall 18% before you'd need to act." Also says whether the loan would have survived the 2020 crash, worked out from the pledged holdings (`crashFall`); nothing is claimed for holdings without 2020 prices.
 - Quick-pick chips (e.g. ₹50k, ₹1L, ₹2L) that never default to the full limit.
+- **Soft confirm** before a withdrawal that leaves a red cushion, or one that wouldn't have survived the 2020 crash: "Take ₹X instead" or continue. A pause, never a block.
 - **Redeem vs borrow comparison** for the same amount and an expected duration: exit load + tax on redeeming + lost growth, versus total interest on borrowing. A clear, conditional verdict ("Borrowing costs less if you repay within ~14 months"). Never present it as advice.
 - Show rate, processing fee and interest-only-on-what-you-use before confirming. Money "credited" to a masked bank account.
 
@@ -120,7 +121,7 @@ This is a **prototype with a simulated lender**. No real money, no real lending,
 - Output: **"days of advance warning"**, and a comparison at different starting draw levels (e.g. 50%, 70%, 100% of limit). These numbers go into the case study.
 
 ### F9. Analytics (demo)
-- Log events locally: `offer_seen`, `borrow_tapped`, `tutorial_started`, `tutorial_completed`, `tutorial_skipped`, `check_answered` (with correctness), `pledge_started`, `otp_confirmed`, `withdraw_started`, `withdraw_completed` (with % of limit), `loan_state` (current % of limit, cushion, margin call open or not), `alert_shown`, `fix_action`, `margin_call`, `sell_order_set`, `sell_order_changed`, `help_requested`.
+- Log events locally: `offer_seen`, `borrow_tapped`, `tutorial_started`, `tutorial_completed`, `tutorial_skipped`, `check_answered` (with correctness), `pledge_started`, `otp_confirmed`, `withdraw_started`, `risk_confirm`, `withdraw_completed` (with % of limit), `loan_state` (current % of limit, cushion, margin call open or not), `alert_shown`, `fix_action`, `margin_call`, `sell_order_set`, `sell_order_changed`, `help_requested`.
 - An **Analytics screen** showing the funnel (offer seen → tapped borrow → completed tutorial → pledged → withdrew), tutorial completers vs skippers conversion, and **guardrails**: average % of limit in use now (each borrower's current drawn ÷ limit), users with cushion < 15%, margin calls, forced sales.
 - Lives at `/analytics`, opened from Settings → Demo. Shows this browser's own events, or clearly labelled made-up sample data in which guide completers and skippers behave the same.
 - A "Reset demo" control.
