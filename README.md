@@ -63,7 +63,6 @@ In the app: **Settings → Product analytics**. It's built from taps in your own
 
 The "Sample data" view is made up to show the screen with more people. It is not research or a result.
 
-Product spec and working rules: [`CLAUDE.md`](CLAUDE.md).
 
 ## Run it locally
 
