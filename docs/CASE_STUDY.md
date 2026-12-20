@@ -143,6 +143,30 @@ I ran the demo portfolio through real daily prices from 1 January to 30 April 20
 
 **Limits:** one crash, one sample portfolio, end-of-day prices, and no repayments. Automated tests pin the results so they can’t drift silently. [Play the replay](https://priyansh-2407.github.io/Loan_Against_Securities_Window_for_Broker_Companies/replay/).
 
+## Business case
+
+For a broker, this product earns interest income, keeps customers’ investments on the platform, and wins small loans that today go to costlier unsecured credit.
+
+**How the broker makes money:**
+
+- **Interest income.** A partner lender makes the loan and the broker earns a share of the interest as the distribution channel. The split depends on the partnership.
+- **Investments stay put.** A customer who borrows instead of redeeming keeps their holdings, and the revenue they bring, on the platform.
+- **Retention.** The app becomes useful at the moment someone needs cash, not only when markets are good.
+
+**Winning small, short-term loans.** Investors with a sudden need of ₹25,000–₹2 lakh usually turn to a personal loan, a credit card or friends. A loan against investments is secured, so it can be cheaper and doesn’t need a strong credit history.
+
+| Option | Typical cost | Catch |
+| --- | --- | --- |
+| Unsecured personal loan | 8.75%–24% a year, by credit score and income ([BankBazaar](https://bb.bankbazaar.com/personal-loan-interest-rate.html)) | Needs a good credit score; fixed EMIs |
+| Loan against mutual funds | From about 10% a year ([SBI](https://sbi.co.in/web/yono/blog/loan-against-mutual-funds-at-sbi-a-quick-guide), [Tickertape](https://www.tickertape.in/blog/loans-against-mutual-funds-a-new-offering-from-tickertape/)) | Market falls can trigger a margin call |
+| Friends and family | Often free | Social cost; 60% of respondents preferred a loan at up to 14% |
+
+Some platforms don’t ask for a minimum credit score or income, so investors with no credit history can still borrow ([Tickertape](https://www.tickertape.in/blog/loans-against-mutual-funds-a-new-offering-from-tickertape/)). Interest is charged only on what’s drawn, and the loan can be repaid at any time.
+
+**The limit: minimum loan size.** SBI and Bajaj Finance (via smallcase) set a ₹25,000 minimum loan ([SBI](https://sbi.co.in/portal/web/personal-banking/loans-against-mutual-fund-units), [smallcase](https://www.smallcase.com/learn/how-to-apply-for-loan-against-securities-on-smallcase/)), and Bajaj lists ₹50,000 as the minimum collateral ([Bajaj Finance](https://www.bajajfinserv.in/how-to-take-loan-against-mutual-fund)). At a 50% LTV, a ₹50,000 portfolio unlocks only ₹25,000. Lenders set minimums because a small loan costs nearly as much to set up as a large one. A fully digital flow could test whether ₹10,000 loans pay off.
+
+**Why a lender should accept smaller loans.** The bet is that safer borrowers mean fewer forced sales, lower collection costs and more repeat borrowing. It needs testing with real lender data. The aim is to offer a cheaper option for needs people already have, not to create new borrowing.
+
 ## Metrics and experiment plan
 
 The north star is the share of borrowers who borrow and stay safe: no forced sale within 90 days of borrowing. Only borrowers past 90 days count as safe, a forced sale counts straight away, and an open margin call is never safe.
