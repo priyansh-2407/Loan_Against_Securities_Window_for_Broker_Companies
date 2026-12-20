@@ -1,5 +1,7 @@
 # Loan Against Securities Window for Broker Apps
 
+**Stay invested, even when you need money.** Borrow against your investments instead of selling them, so they keep working for you.
+
 A mobile-first prototype of a **loan-against-securities experience inside an investing app**: borrow instantly against your mutual funds, shares, ETFs and REITs without selling them, with an app that **guides first-time borrowers and warns them before the market forces a sale**.
 
 Part of an Associate Product Manager case study by **Priyansh Gupta**.

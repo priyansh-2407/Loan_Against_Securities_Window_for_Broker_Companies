@@ -4,6 +4,8 @@ Priyansh Gupta · December 2026
 
 ## Summary
 
+**Stay invested, even when you need money.** Borrow against your investments instead of selling them, so they keep working for you.
+
 Loan-against-securities apps tell borrowers how much they *can* borrow, not how *safely*. I built a working prototype that guides first-time borrowers and warns them before a market fall forces a sale.
 
 - **Problem:** in 15 interviews in Jaipur, only 27% understood what happens to their loan if investments fall 20%, and 47% would withdraw more than they need.
