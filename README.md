@@ -4,7 +4,7 @@ A mobile-first prototype of a **loan-against-securities experience inside an inv
 
 Part of an Associate Product Manager case study by **Priyansh Gupta**.
 
-### [▶ Open the app](https://priyansh-2407.github.io/Loan_Against_Securities_Window_for_Broker_Companies/) · [📉 Open the 2020 crash replay](https://priyansh-2407.github.io/Loan_Against_Securities_Window_for_Broker_Companies/replay/)
+### [▶ Open the app](https://priyansh-2407.github.io/Loan_Against_Securities_Window_for_Broker_Companies/) · [📉 Open the 2020 crash replay](https://priyansh-2407.github.io/Loan_Against_Securities_Window_for_Broker_Companies/replay/) · [📄 Read the case study](docs/CASE_STUDY.md)
 
 Best on a phone. On a computer it shows in a phone-width column.
 
