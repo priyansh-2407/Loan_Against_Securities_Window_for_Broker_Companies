@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { collateral, freeUnits, pledgeAll, removeSold } from "./collateral";
+import { collateral, freeHoldings, freeUnits, pledgeAll, removeSold } from "./collateral";
 import { eligibleLimit } from "./eligibility";
 import { mk } from "./fixtures";
 import { pledgeSplit } from "./portfolio";
@@ -17,6 +17,15 @@ describe("pledges are counted in units", () => {
     expect(freeUnits(mk("a", "equity_mf", 0.3, 100), { a: 0.1 + 0.2 })).toBe(0));
   it("pledgeAll skips holdings that aren't eligible", () =>
     expect(pledgeAll([fund, mk("f", "fno", 5, 10)])).toEqual({ fund: 150 }));
+});
+
+describe("freeHoldings: what Pledge more lists", () => {
+  it("part pledged → only the 50 unpledged units; fully pledged → not listed", () =>
+    expect(freeHoldings([fund, share], { fund: 100, share: 10 }).map((h) => [h.id, h.units])).toEqual([["fund", 50]]));
+  it("never pledged → all its units", () =>
+    expect(freeHoldings([fund, share], { fund: 150 }).map((h) => [h.id, h.units])).toEqual([["share", 10]]));
+  it("futures can't be pledged, so they're never listed", () => expect(freeHoldings([mk("f", "fno", 5, 10)], {})).toEqual([]));
+  it("everything pledged → empty", () => expect(freeHoldings([fund], { fund: 150 })).toEqual([]));
 });
 
 describe("a forced sale takes only pledged units", () => {

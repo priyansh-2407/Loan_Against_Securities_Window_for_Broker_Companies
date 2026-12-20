@@ -26,6 +26,14 @@ export function freeUnits(h: Holding, pledged: PledgedUnits): number {
   return Math.max(0, round3(h.units - (pledged[h.id] ?? 0)));
 }
 
+/**
+ * What "Pledge more" lists: eligible holdings with only their unpledged units. Fully pledged ones
+ * drop out. Fund 150 held, 100 pledged → 50 units; liquid fund all pledged → not listed.
+ */
+export function freeHoldings<H extends Holding>(holdings: readonly H[], pledged: PledgedUnits): H[] {
+  return holdings.map((h) => ({ ...h, units: freeUnits(h, pledged) })).filter((h) => isEligible(h));
+}
+
 /** Everything that could be pledged: all units of every eligible holding. */
 export function pledgeAll(holdings: readonly Holding[], pledged: PledgedUnits = {}): PledgedUnits {
   const out: Record<string, number> = { ...pledged };

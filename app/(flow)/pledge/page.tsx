@@ -26,6 +26,7 @@ import {
   eligibleAmount,
   eligibleLimit,
   collateral,
+  freeHoldings,
   freeUnits,
   formatINR,
   formatPct,
@@ -70,13 +71,13 @@ function Pledge() {
   const existing = loan.pledgedIds.filter((id) => eligible.some((h) => h.id === id));
   // Suggested reserve is computed once, when the flow opens.
   const [reserve] = useState(() => (existing.length ? [] : suggestReserve(holdings)));
-  // Adding to an existing pledge ("Pledge more"): start with everything eligible ticked, since
-  // adding is why you're here. While money is owed, already-pledged holdings are locked: releasing
-  // them could put the loan straight into a margin call (and a real lender handles releases separately).
+  // Adding to an existing pledge ("Pledge more"): list only units that aren't pledged yet, all ticked,
+  // since adding is why you're here. What's already pledged stays pledged and isn't shown: a lender
+  // handles releases separately, and a release could put the loan straight into a margin call.
   const [adding] = useState(() => existing.length > 0);
   // Units that stay pledged whatever is ticked. Fixed when the flow opens, so confirming can't count them twice.
   const [base] = useState<Record<string, number>>(() =>
-    adding && loan.drawn > 0 ? Object.fromEntries(existing.map((id) => [id, loan.pledgedUnits[id] ?? 0])) : {},
+    adding ? Object.fromEntries(existing.map((id) => [id, loan.pledgedUnits[id] ?? 0])) : {},
   );
   const [before] = useState<Record<string, number>>(() => loan.pledgedUnits);
   // Units ticked to pledge now, on top of `base`. Starts with every free unit of what we suggest pledging.
@@ -236,7 +237,7 @@ function SelectStep({
   /** Units ticked to pledge now, by holding id. */
   picks: Record<string, number>;
   setPicks: (p: Record<string, number>) => void;
-  /** Units already pledged that can't be released while money is owed. */
+  /** Units already pledged. They stay pledged and aren't listed. */
   base: Record<string, number>;
   /** The pledge before this flow, and as it would be after. */
   before: Record<string, number>;
@@ -250,26 +251,28 @@ function SelectStep({
 }) {
   const t = useT();
   const name = useHoldingName();
+  const router = useRouter();
   const holdings = useApp((s) => s.holdings);
-  const eligible = holdings.filter((h) => isEligible(h));
+  // Each holding with only the units not pledged yet; fully pledged holdings drop out.
+  const available = freeHoldings(holdings, base);
   const reserveLeft = reserve.filter((id) => !(id in picks));
   const reserveHoldings = holdings.filter((h) => reserveLeft.includes(h.id));
   const reserveAdds = eligibleLimit(holdings, reserveLeft);
   const [editing, setEditing] = useState<string | null>(null);
 
   const addsToLimit = limit - eligibleLimit(collateral(holdings, before), Object.keys(before));
-  const allPledged = adding && eligible.every((h) => freeUnits(h, before) === 0);
+  const allPledged = adding && available.length === 0;
   const validPick = (h: DemoHolding) => {
     const n = picks[h.id];
-    return n === undefined || (n > 0 && n <= freeUnits(h, base) && (!WHOLE_UNITS.has(h.kind) || Number.isInteger(n)));
+    return n === undefined || (n > 0 && n <= h.units && (!WHOLE_UNITS.has(h.kind) || Number.isInteger(n)));
   };
   const addsSomething = Object.entries(target).some(([id, units]) => units > (before[id] ?? 0));
   // Adding needs at least one extra unit; otherwise confirming would change nothing.
-  const canContinue = Object.keys(target).length > 0 && eligible.every(validPick) && (!adding || addsSomething);
+  const canContinue = Object.keys(target).length > 0 && available.every(validPick) && (!adding || addsSomething);
   const toggle = (h: DemoHolding) => {
     const next = { ...picks };
     if (h.id in next) delete next[h.id];
-    else next[h.id] = freeUnits(h, base);
+    else next[h.id] = h.units;
     if (editing === h.id) setEditing(null);
     setPicks(next);
   };
@@ -281,54 +284,41 @@ function SelectStep({
         <h1 className="text-[1.5rem] font-semibold leading-tight">{t(adding ? "pledge.more.title" : "pledge.select.title")}</h1>
         <p className="flex items-start gap-2 text-[0.9375rem] text-ink-muted">
           <Lock aria-hidden size={16} className="mt-1 shrink-0" />
-          {t(adding ? "pledge.more.body" : "pledge.select.body")}
+          {t(allPledged ? "pledge.more.bodyNone" : adding ? "pledge.more.body" : "pledge.select.body")}
         </p>
 
         <ul className="mt-1 flex flex-col gap-2.5">
-          {eligible.map((h) => {
+          {available.map((h) => {
             const on = h.id in picks;
-            const pledged = base[h.id] ?? 0;
-            const free = freeUnits(h, base);
-            const isLocked = free === 0;
-            const pick = picks[h.id] ?? free;
+            const pick = picks[h.id] ?? h.units;
             // What this row's tick is worth: the units picked, or everything free if it isn't ticked.
-            const adds = eligibleAmount({ ...h, units: isLocked ? pledged : pick });
+            const adds = eligibleAmount({ ...h, units: pick });
             return (
               <li
                 key={h.id}
-                className={`rounded-2xl border ${
-                  isLocked ? "border-border bg-surface-muted" : on ? "border-primary bg-primary-tint/50" : "border-border bg-card"
-                }`}
+                className={`rounded-2xl border ${on ? "border-primary bg-primary-tint/50" : "border-border bg-card"}`}
               >
-                <label className={`flex min-h-16 items-center gap-3 p-3 ${isLocked ? "" : "pressable cursor-pointer"}`}>
+                <label className="pressable flex min-h-16 cursor-pointer items-center gap-3 p-3">
                   <input
                     type="checkbox"
-                    checked={on || isLocked}
-                    disabled={isLocked}
+                    checked={on}
                     onChange={() => toggle(h)}
                     className="peer sr-only"
                   />
                   <span
                     aria-hidden
                     className={`grid size-6 shrink-0 place-items-center rounded-md border-2 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary ${
-                      isLocked
-                        ? "border-ink-muted/40 bg-ink-muted text-card"
-                        : on
-                          ? "border-primary bg-primary text-on-primary"
-                          : "border-ink-muted/50 bg-card"
+                      on ? "border-primary bg-primary text-on-primary" : "border-ink-muted/50 bg-card"
                     }`}
                   >
-                    {isLocked ? <Lock size={13} strokeWidth={2.5} /> : on && <Check size={16} strokeWidth={3} />}
+                    {on && <Check size={16} strokeWidth={3} />}
                   </span>
                   <HoldingAvatar h={h} />
                   <span className="min-w-0 flex-1">
                     <span className="line-clamp-2 text-[0.9375rem] font-medium leading-snug [overflow-wrap:anywhere]">{name(h)}</span>
-                    {isLocked && (
-                      <span className="mt-0.5 block text-[0.8125rem] text-ink-muted">{t("pledge.more.locked")}</span>
-                    )}
-                    {!isLocked && pledged > 0 && (
+                    {adding && (
                       <span className="tabular mt-0.5 block text-[0.8125rem] text-ink-muted">
-                        {t("pledge.units.free", { pledged: showUnits(pledged), free: showUnits(free) })}
+                        {t("pledge.units.free", { free: showUnits(h.units) })}
                       </span>
                     )}
                     {reserve.includes(h.id) && !on && (
@@ -337,15 +327,14 @@ function SelectStep({
                       </span>
                     )}
                   </span>
-                  <span className={`tabular shrink-0 text-[0.9375rem] font-medium ${on && !isLocked ? "text-ink" : "text-ink-muted"}`}>
-                    {/* Locked rows already count toward the limit: show the amount without a "+". */}
-                    {isLocked ? formatINR(adds) : t("pledge.select.adds", { amount: formatINR(adds) })}
+                  <span className={`tabular shrink-0 text-[0.9375rem] font-medium ${on ? "text-ink" : "text-ink-muted"}`}>
+                    {t("pledge.select.adds", { amount: formatINR(adds) })}
                   </span>
                 </label>
-                {on && !isLocked && (
+                {on && (
                   <UnitsRow
                     h={h}
-                    max={free}
+                    max={h.units}
                     units={pick}
                     valid={validPick(h)}
                     open={editing === h.id}
@@ -387,9 +376,13 @@ function SelectStep({
           <p className="px-1 text-[0.875rem] text-ink-muted">{t(allPledged ? "pledge.more.allDone" : "pledge.more.noneNew")}</p>
         )}
         <CoachMark show={coach && canContinue} label={t("coach.tapNext")}>
-          <Button disabled={!canContinue} onClick={onNext}>
-            {t("pledge.select.cta")}
-          </Button>
+          {allPledged ? (
+            <Button onClick={() => router.push("/loan")}>{t("pledge.more.back")}</Button>
+          ) : (
+            <Button disabled={!canContinue} onClick={onNext}>
+              {t("pledge.select.cta")}
+            </Button>
+          )}
         </CoachMark>
       </StickyFooter>
     </div>
